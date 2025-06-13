@@ -1,7 +1,8 @@
 import os
 import polars as pl
-
-csv_path = "src/healthcare-pricing/hospital_code_tracker 2.csv"
+import pandas as pd
+print(os.getcwd())
+csv_path = "hospital_code_tracker 2.csv"
 main_file = pl.read_csv(csv_path)
 
 def categorize_files(directory, code_type, output_path):
@@ -41,9 +42,25 @@ def categorize_files(directory, code_type, output_path):
     data.write_csv(output_path)
     return data
 
-output = '/Users/mansueto-admin/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/test.csv'
-result = categorize_files('src/healthcare-pricing/test_folder', "RC", output)
+
+
+
+def pivot_wider(directory, code_type, output_path):
+    result = categorize_files(directory, code_type, output_path)
+    # add a column that takes T/F value for each type of code
+    result = result.with_columns(
+    pl.lit(True).alias("has_code")
+)
+    # pivot wider
+    test_wide = result.pivot("RC", 
+                         index="hospital_name", 
+                         values="has_code", 
+                         aggregate_function=pl.element().any()).fill_null(False)
+    
+    return test_wide
+
+
+
+output = '/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/test_SH.csv'
+result = pivot_wider('test_folder', "RC", output)
 print(result)
-
-
-
