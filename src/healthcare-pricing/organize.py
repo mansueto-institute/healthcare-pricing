@@ -52,7 +52,7 @@ def pivot_wider(directory, code_type, output_path):
     pl.lit(True).alias("has_code")
 )
     # pivot wider
-    test_wide = result.pivot("RC", 
+    test_wide = result.pivot(code_type, 
                          index="hospital_name", 
                          values="has_code", 
                          aggregate_function=pl.element().any()).fill_null(False)
