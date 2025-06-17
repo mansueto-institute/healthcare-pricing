@@ -1,7 +1,8 @@
 import os
 import polars as pl
 
-csv_path = "hospital_code_tracker.csv"
+
+csv_path = "/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/hospital_code_tracker.csv"
 main_file = pl.read_csv(csv_path)
 
 """""
@@ -17,7 +18,7 @@ listed in main_file based on the code type
 def categorize_files(directory, code_type):
     data = pl.DataFrame({
     "hospital_name": pl.Series([], dtype=pl.String),
-    f"{code_type}": pl.Series([], dtype=pl.String),
+    f"{code_type[0]}": pl.Series([], dtype=pl.String),
     })
 
     for file in os.listdir(directory): #loops through directory of files
@@ -46,41 +47,44 @@ def categorize_files(directory, code_type):
             code_type_col_name = df.columns[code_type_idx] #name of code type colulmn
 
             #Filter rows where code_type_col_name matches desired type
-            filtered = df.filter(pl.col(code_type_col_name) == code_type).select(column_to_check)
+            filtered = df.filter(pl.col(code_type_col_name).is_in(code_type)).select(column_to_check)
 
             if filtered.height > 0: #if the code type exists add add the codes of given code type
                 match_found = True
                 data= data.vstack(pl.DataFrame({
                     "hospital_name": [file_stem] * filtered.height,
-                    f"{code_type}": filtered[column_to_check].cast(pl.String).to_list(),
+                    f"{code_type[0]}": filtered[column_to_check].cast(pl.String).to_list(),
                 }))
 
         if not match_found: #flag for it the code exists anywhere in the file, if it doesn't put one row set to null
             data = data.vstack(pl.DataFrame({
                 "hospital_name": [file_stem],
-                f"{code_type}": [None],
+                f"{code_type[0]}": [None],
         }))
     #data.write_csv(output_path)
     return data
 
-def pivot_wider(directory, code_type):
+def pivot_wider(directory, code_type, output_path):
     result = categorize_files(directory, code_type)
 
     # Mark which rows have valid codes
     result = result.with_columns(
-        pl.col(code_type).is_not_null().alias("has_code")
+        pl.col(code_type[0]).is_not_null().alias("has_code")
     )
 
     # Pivot to wide format: each code becomes a column
     test_wide = result.pivot(
-        columns=code_type,
+        columns=code_type[0],
         index="hospital_name",
         values="has_code",
         aggregate_function=pl.element().any()
     ).fill_null(False)  # Fill missing values with False (code not present)
-
+    
+    test_wide.write_csv(output_path)
     return test_wide
 
-#output = '/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/test_SH.csv'
-result = pivot_wider('test_folder', "CPT")
+output = '/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/hospitals_LOCAL.csv'
+data_folder = "/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicago Hospital Transparency Data"
+result = pivot_wider(data_folder, ['LOCAL'], output)
 print(result)
+
