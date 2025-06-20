@@ -1,15 +1,28 @@
+import os
 import polars as pl
-from organize import categorize_files
 
-hcpcs_cpt_df = categorize_files("Chicago Hospital Transparency Data", ["HCPCS", "CPT"])
+def list_col_names(directory, output_path):
+    data = pl.DataFrame({
+    "hospital_name": pl.Series([], dtype=pl.String),
+    "col_names": pl.Series([], dtype=pl.String),
+    })
 
-hcpcs_cpt_df = (
-    hcpcs_cpt_df
-    .drop_nulls(["C"])
-    .rename({"C": "code"})
-)
+    for file in os.listdir(directory): #loops through directory of files
+        if not file.lower().endswith('.csv'):
+            continue  # Skip non-CSV files
 
-deduped = hcpcs_cpt_df.unique(subset=["hospital_name", "code"], keep="first")
+        full_path = os.path.join(directory, file)
 
-print(deduped)
+        df = pl.read_csv(full_path, has_header=True, encoding="latin1", truncate_ragged_lines=True, infer_schema_length = 0)
+        #latin1 encoding ensures that every data point is read as a string
+        file_stem = os.path.splitext(file)[0] #removes csv from file name
+        col_headers = df.row(2)
+        df_to_add = pl.DataFrame({
+            "hospital_name": file_stem,
+            "col_names": col_headers,
+        })
 
+        data.extend(df_to_add)
+
+    data.write_csv(output_path)
+    return data
