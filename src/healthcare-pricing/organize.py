@@ -83,8 +83,8 @@ def pivot_wider(directory, code_type, output_path):
     test_wide.write_csv(output_path)
     return test_wide
 
-output = '/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/hospitals_LOCAL.csv'
+output = '/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/hospitals_CPT_HCPCS.csv'
 data_folder = "/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicago Hospital Transparency Data"
-result = pivot_wider(data_folder, ['LOCAL'], output)
+result = pivot_wider(data_folder, ['CPT', 'HCPCS'], output)
 print(result)
 
