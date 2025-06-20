@@ -26,3 +26,5 @@ def list_col_names(directory, output_path):
 
     data.write_csv(output_path)
     return data
+
+list_col_names("healthcare-pricing/Chicago Hospital Transparency Data", r"C:\Users\blunt\Downloads\standardization_sheet.csv")
