@@ -13,7 +13,7 @@ def list_col_names(directory, output_path):
 
         full_path = os.path.join(directory, file)
 
-        df = pl.read_csv(full_path, has_header=True, encoding="latin1", truncate_ragged_lines=True, infer_schema_length = 0)
+        df = pl.read_csv(full_path, n_rows=4, has_header=True, encoding="latin1", truncate_ragged_lines=True, infer_schema_length = 0)
         #latin1 encoding ensures that every data point is read as a string
         file_stem = os.path.splitext(file)[0] #removes csv from file name
         col_headers = df.row(2)
