@@ -7,7 +7,7 @@ def find_header_row(file_path, required_columns, max_scan_rows=25):
     with open(file_path, 'r', encoding='utf-8') as f:
         for i in range(max_scan_rows):
             line = f.readline()
-            if any(col.lower() in line.lower() for col in required_columns):
+            if "description" in line.lower():
                 return i
     return None
 
@@ -30,13 +30,14 @@ def process_file(file_path, output_dir):
     'standard_charge|Blue_Cross|Commercial|negotiated_dollar',	'standard_charge|Blue_Cross|Commercial|negotiated_percentage'
 ]
     header_row = find_header_row(file_path, required_cols)
+    print(header_row)
 
     if header_row is None:
         print(f"❌ Header not found in: {file_path}")
         return
 
     try:
-        df = pd.read_csv(file_path, skiprows= (header_row + 1), 
+        df = pd.read_csv(file_path, skiprows= (header_row), 
                          encoding = 'latin1', 
                          engine = 'python')
     except Exception as e:
@@ -46,11 +47,23 @@ def process_file(file_path, output_dir):
     df.columns = df.columns.str.strip()
 
     #Identify id_vars using common known column parts
-    id_vars = [col for col in df.columns if any(prefix in col.lower() for prefix in [
+    # id_vars = [col for col in df.columns if any(prefix in col.lower() for prefix in [
+    #     'description', 'code', 'billing_class', 'setting',
+    #     'drug_unit_of_measurement', 'drug_type_of_measurement',
+    #     'modifiers', 'standard_charge | gross', 'standard_charge|discounted_cash',
+    #     'standard_charge|min', 'standard_charge | max'])]
+    id_vars = []
+    for col in df.columns:
+        for prefix in [
         'description', 'code', 'billing_class', 'setting',
         'drug_unit_of_measurement', 'drug_type_of_measurement',
-        'modifiers', 'standard_charge | gross', 'standard_charge|discounted_cash',
-        'standard_charge|min', 'standard_charge | max'])]
+        'modifiers', 'standard_charge|gross', 'standard_charge|discounted_cash',
+        'standard_charge|min', 'standard_charge|max']:
+            if prefix in col.lower().replace(" ", ""):
+                id_vars.append(col)
+                break
+    
+    print(id_vars)
 
     value_vars = [col for col in df.columns if col not in id_vars]
     if not value_vars:
@@ -58,10 +71,25 @@ def process_file(file_path, output_dir):
         return
 
     df_long = pd.melt(df, id_vars=id_vars, value_vars=value_vars,
-                      var_name="payer_field", value_name="value").dropna(subset=["value"])
+                      var_name="field", value_name="value").dropna(subset=["value"])
+    
+    print(df_long)
 
     # Filter for valid payer_fields
-    df_long = df_long[df_long["payer_field"].str.count(r"\|") > 1].copy()
+    df_long.loc[:,"useful_field"] = (df_long["field"].str.count(r"\|") > 1)
+
+    unique_fields = pd.DataFrame(df_long.loc[df_long["useful_field"], "field"].unique())
+    unique_fields.columns = ["field"]
+    split_fields = unique_fields["field"].str.replace("|PPO", " PPO").str.split("|", expand=True)
+    split_fields = pd.concat([split_fields, unique_fields], axis=1)
+
+    split_fields.loc[:, "field"] = split_fields["field"].astype(pd.StringDtype)
+    df_long.loc[:, "field"] = df_long["field"].astype(pd.StringDtype)
+    print(df_long.info())
+    
+    df_long = df_long.join(split_fields, on="field", how="left")
+    print(df_long)
+    
 
     if df_long.empty:
         print(f"⚠️ Skipped: No valid payer_field structure in {file_path}")
@@ -89,7 +117,8 @@ def process_file(file_path, output_dir):
 
 def batch_process_directory(input_dir, output_dir):
     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
-    for file_path in csv_files:
+    for file_path in csv_files[:1]:
+        print(file_path)
         process_file(file_path, output_dir)
 
 # === RUN THE SCRIPT ===
