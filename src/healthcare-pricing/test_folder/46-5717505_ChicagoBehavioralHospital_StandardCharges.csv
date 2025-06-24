@@ -1,6 +1,6 @@
 Hospital_Name,Last_Updated_On,version,Hospital_Location,Hospital_Address,License_Number|IL,"To the best of its knowledge and belief, the hospital has included all applicable standard charge information in accordance with the requirements of 45 CFR 180.50, and the information encoded is true, accurate, and complete as of the date indicated.",,,,,,,,,,,,,,
-2014 Health LLC,12/26/2024,2.0.0,Chicago Behavioral Hospital,"555 Wilson Lane, Des Plaines, IL  60016",46-5717505,TRUE,,,,,,,,,,,,,,
-description,code|1,code|1|type,code|2,code|2|type,modifiers,setting,drug_unit_of_measurement,drug_type_of_measurement,standard_charge|gross,standard_charge|discounted_cash,payer_name,plan_name,standard_charge|negotiated_dollar,standard_charge|negotiated_percentage,standard_charge|negotiated_algorithm,estimated_amount,standard_charge|methodology,standard_charge|min,standard_charge|max,additional_generic_notes
+2014 Health LLC,12/26/2024,2.0.0,Chicago Behavioral Hospital,"555 Wilson Lane, Des Plaines, ILï¿½ 60016",46-5717505,TRUE,,,,,,,,,,,,,,
+description,code_1,code|1|type,code|2,code|2|type,modifiers,setting,drug_unit_of_measurement,drug_type_of_measurement,standard_charge|gross,standard_charge|discounted_cash,payer_name,plan_name,standard_charge|negotiated_dollar,standard_charge|negotiated_percentage,standard_charge|negotiated_algorithm,estimated_amount,standard_charge|methodology,standard_charge|min,standard_charge|max,additional_generic_notes
 Inpatient Psychiatric Semi-private room,124,RC,,,,Inpatient,,,2250.00,2250.00,AETNA,AETNA,1055.00,,,,per diem,1055.00,1055.00,physician fees are not generally included in the hospital reimbursement and may be billed separately
 Inpatient Psychiatric Semi-private room,124,RC,,,,Inpatient,,,2250.00,2250.00,AETNA BETTER HEALTH (MEDICARE & MEDICAID),AETNA BETTER HEALTH (MEDICARE & MEDICAID),,,,951.37,IPPS pricer,951.37,951.37,IPPS pricer
 Inpatient Psychiatric Semi-private room,124,RC,,,,Inpatient,,,2250.00,2250.00,BEACON (HUMANA) MEDICARE MEDICAID DUAL PLANS,BEACON (HUMANA) MEDICARE MEDICAID DUAL PLANS,,,,951.37,IPPS pricer,951.37,951.37,IPPS pricer
@@ -46,7 +46,7 @@ Inpatient Psychiatric Semi-private room,124,RC,,,,Inpatient,,,2250.00,2250.00,WI
 Inpatient Psychiatric Semi-private room,124,RC,,,,Inpatient,,,2250.00,2250.00,WI MCAID CCHP,WI MCAID CCHP,975.93,,,,per diem,975.93,975.93,physician fees are not generally included in the hospital reimbursement and may be billed separately
 Inpatient Psychiatric Semi-private room,124,RC,,,,Inpatient,,,2250.00,2250.00,WI MCAID I CARE,WI MCAID I CARE,975.93,,,,per diem,975.93,975.93,physician fees are not generally included in the hospital reimbursement and may be billed separately
 Inpatient Psychiatric Semi-private room,124,RC,,,,Inpatient,,,2250.00,2250.00,WI MHS HEALTH (MEDICAID),WI MHS HEALTH (MEDICAID),975.93,,,,per diem,975.93,975.93,physician fees are not generally included in the hospital reimbursement and may be billed separately
-Inpatient Psychiatric Semi-private room,124,RC,,,,Inpatient,,,2250.00,2250.00,WI MHS HEALTH (MEDICARE),WI MHS HEALTH (MEDICARE),,,,951.37,IPPS pricer,951.37,951.37,IPPS pricer
+Inpatient Psychiatric Semi-private room,124,RC,,,,Inpatient,,,2250.00,2250.00,WI MHS HEALTHï¿½(MEDICARE),WI MHS HEALTHï¿½(MEDICARE),,,,951.37,IPPS pricer,951.37,951.37,IPPS pricer
 Partial Hospitalization Psych Groups,912,RC,,,,Outpatient,,,760.00,760.00,AETNA,AETNA,437.00,,,,per diem,437.00,437.00,physician fees are not generally included in the hospital reimbursement and may be billed separately
 Partial Hospitalization Psych Groups,912,RC,,,,Outpatient,,,760.00,760.00,AETNA BETTER HEALTH (MEDICARE & MEDICAID),AETNA BETTER HEALTH (MEDICARE & MEDICAID),,,,253.89,OPPS pricer,253.89,253.89,OPPS pricer
 Partial Hospitalization Psych Groups,912,RC,,,,Outpatient,,,760.00,760.00,BEACON (HUMANA) MEDICARE MEDICAID DUAL PLANS,BEACON (HUMANA) MEDICARE MEDICAID DUAL PLANS,,,,253.89,OPPS pricer,253.89,253.89,OPPS pricer
@@ -92,7 +92,7 @@ Partial Hospitalization Psych Groups,912,RC,,,,Outpatient,,,760.00,760.00,WI MCA
 Partial Hospitalization Psych Groups,912,RC,,,,Outpatient,,,760.00,760.00,WI MCAID CCHP,WI MCAID CCHP,,,,,,,,
 Partial Hospitalization Psych Groups,912,RC,,,,Outpatient,,,760.00,760.00,WI MCAID I CARE,WI MCAID I CARE,,,,,,,,
 Partial Hospitalization Psych Groups,912,RC,,,,Outpatient,,,760.00,760.00,WI MHS HEALTH (MEDICAID),WI MHS HEALTH (MEDICAID),,,,,,,,
-Partial Hospitalization Psych Groups,912,RC,,,,Outpatient,,,760.00,760.00,WI MHS HEALTH (MEDICARE),WI MHS HEALTH (MEDICARE),273.00,,,,per diem,273.00,273.00,physician fees are not generally included in the hospital reimbursement and may be billed separately
+Partial Hospitalization Psych Groups,912,RC,,,,Outpatient,,,760.00,760.00,WI MHS HEALTHï¿½(MEDICARE),WI MHS HEALTHï¿½(MEDICARE),273.00,,,,per diem,273.00,273.00,physician fees are not generally included in the hospital reimbursement and may be billed separately
 Intensive Outpatient ADULT Psych,905,RC,,,,Outpatient,,,585.00,585.00,AETNA,AETNA,233.00,,,,per diem,233.00,233.00,physician fees are not generally included in the hospital reimbursement and may be billed separately
 Intensive Outpatient ADULT Psych,905,RC,,,,Outpatient,,,585.00,585.00,AETNA BETTER HEALTH (MEDICARE & MEDICAID),AETNA BETTER HEALTH (MEDICARE & MEDICAID),,,,253.89,OPPS pricer,253.89,253.89,OPPS pricer
 Intensive Outpatient ADULT Psych,905,RC,,,,Outpatient,,,585.00,585.00,BEACON (HUMANA) MEDICARE MEDICAID DUAL PLANS,BEACON (HUMANA) MEDICARE MEDICAID DUAL PLANS,,,,253.89,OPPS pricer,253.89,253.89,OPPS pricer
@@ -138,6 +138,6 @@ Intensive Outpatient ADULT Psych,905,RC,,,,Outpatient,,,585.00,585.00,WI MCAID A
 Intensive Outpatient ADULT Psych,905,RC,,,,Outpatient,,,585.00,585.00,WI MCAID CCHP,WI MCAID CCHP,,,,,,,,
 Intensive Outpatient ADULT Psych,905,RC,,,,Outpatient,,,585.00,585.00,WI MCAID I CARE,WI MCAID I CARE,,,,,,,,
 Intensive Outpatient ADULT Psych,905,RC,,,,Outpatient,,,585.00,585.00,WI MHS HEALTH (MEDICAID),WI MHS HEALTH (MEDICAID),,,,,,,,
-Intensive Outpatient ADULT Psych,905,RC,,,,Outpatient,,,585.00,585.00,WI MHS HEALTH (MEDICARE),WI MHS HEALTH (MEDICARE),,,,,,,,
+Intensive Outpatient ADULT Psych,905,RC,,,,Outpatient,,,585.00,585.00,WI MHS HEALTHï¿½(MEDICARE),WI MHS HEALTHï¿½(MEDICARE),,,,,,,,
 Group Therapy,913,RC,,,,Outpatient,,,195.00,195.00,MEDICARE,MEDICARE,91.00,,,,per diem,91.00,91.00,physician fees are not generally included in the hospital reimbursement and may be billed separately
 Group Therapy,913,RC,,,,Outpatient,,,195.00,195.00,TRICARE- HUMANA MILITARY,TRICARE- HUMANA MILITARY,91.00,,,,per diem,91.00,91.00,physician fees are not generally included in the hospital reimbursement and may be billed separately
