@@ -1,0 +1,57 @@
+import pandas as pd
+
+#this is only for this specific file (unfortunately) 
+file_path = "/Users/AnoushkaGehani/Desktop/Manseuto/Price Transparency_36-2174832_Silver-Cross-Hospital_standardcharges_2.csv"
+df = pd.read_csv(file_path)
+
+#use second row as header
+new_header = df.iloc[1]
+df = df[2:].copy()
+df.columns = new_header
+
+#drop fully empty column
+df = df.dropna(axis=1, how='all').reset_index(drop=True)
+
+#Define ID variables (these stay fixed)
+id_vars = [
+    'description',
+    'code|1', 'code|1|type',
+    'code|2', 'code|2|type',
+    'code|3', 'code|3|type',
+    'code|4', 'code|4|type',
+    'code|5', 'code|5|type',
+    'setting',
+    'drug_unit_of_measurement',
+    'drug_type_of_measurement',
+    'standard_charge|gross',
+    'standard_charge|discounted_cash',
+    'modifiers'
+]
+
+#All other columns will be melted
+value_vars = [c for c in df.columns if c not in id_vars]
+
+#Melt to long format
+df_long = pd.melt(
+    df,
+    id_vars=id_vars,
+    value_vars=value_vars,
+    var_name="payer_field",
+    value_name="value"
+).dropna(subset=["value"]).reset_index(drop=True)
+
+#Split 'payer_field' into separate components
+split_cols = df_long["payer_field"].str.split("|", expand=True)
+split_cols.columns = ["charge_type", "payer_name", "payer_plan", "detail"]
+
+#Combine back and reorder
+df_long = pd.concat([df_long.drop(columns="payer_field"), split_cols], axis=1)
+cols_order = id_vars + ["charge_type", "payer_name", "payer_plan", "detail", "value"]
+df_long = df_long[cols_order]
+
+
+#Save the long format DataFrame to a new CSV file
+output_file_path = "/Users/AnoushkaGehani/Desktop/Manseuto/Price_Transparency_Long_Format.csv"
+df_long.to_csv(output_file_path, index=False)   
+print(f"Long format DataFrame saved to {output_file_path}")
+print(f"DataFrame shape: {df_long.shape}")
