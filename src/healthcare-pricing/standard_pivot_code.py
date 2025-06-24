@@ -7,7 +7,7 @@ def find_header_row(file_path, required_columns, max_scan_rows=25):
     with open(file_path, 'r', encoding='utf-8') as f:
         for i in range(max_scan_rows):
             line = f.readline()
-            if all(col.lower() in line.lower() for col in required_columns):
+            if any(col.lower() in line.lower() for col in required_columns):
                 return i
     return None
 
@@ -36,7 +36,9 @@ def process_file(file_path, output_dir):
         return
 
     try:
-        df = pd.read_csv(file_path, header=header_row)
+        df = pd.read_csv(file_path, skiprows= (header_row + 1), 
+                         encoding = 'latin1', 
+                         engine = 'python')
     except Exception as e:
         print(f"❌ Failed to read {file_path}: {e}")
         return
@@ -59,7 +61,7 @@ def process_file(file_path, output_dir):
                       var_name="payer_field", value_name="value").dropna(subset=["value"])
 
     # Filter for valid payer_fields
-    df_long = df_long[df_long["payer_field"].str.count(r"\|") >= 3].copy()
+    df_long = df_long[df_long["payer_field"].str.count(r"\|") > 1].copy()
 
     if df_long.empty:
         print(f"⚠️ Skipped: No valid payer_field structure in {file_path}")
@@ -92,7 +94,7 @@ def batch_process_directory(input_dir, output_dir):
 
 # === RUN THE SCRIPT ===
 batch_process_directory(
-    input_dir="/Users/AnoushkaGehani/Desktop/Manseuto/Files_To_Pivot",
-    output_dir="/Users/AnoushkaGehani/Desktop/Manseuto/Pivoted_Output"
+    input_dir='/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Files_To_Pivot',
+    output_dir='/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/test_pivot'
 )
 
