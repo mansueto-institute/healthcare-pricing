@@ -2,10 +2,13 @@ import os
 import polars as pl
 import re
 import warnings
+import csv
 
 warnings.filterwarnings("ignore", category=UserWarning)
 
 def clean(word):
+    if word is None:
+        return ""
     clean = re.sub(r"[^A-Za-z0-9 ]+", " ", word)  # replace any char not in A–Z, a–z, 0–9 or space with a space
     cleaned_words = set(clean.lower().strip().split(" "))
     return cleaned_words 
@@ -34,25 +37,30 @@ def find_best_match(word, headers):
 
     return [best_match, max_score]
 
+
 """
 uses a file path to scan the first five rows of a file and detect the
 row which the header starts at
 """
-def find_header_row(file_path):
-    with open(file_path, encoding="latin1") as f:
-        row_lengths = [] #stores lengths of all rows
-        for _ in range(5): #iterates through first 5 rows
-            line = f.readline() 
-            null_vals = line.split(",").count('') 
-            num_cols = len(line.split(",")) - null_vals #subtracts null values to calculate number of values per row
-            row_lengths.append(num_cols)
-    
+def find_header_row(file_path, mapping_file):
+    schema = {"row": pl.String}
+    map = pl.read_csv(mapping_file, encoding="latin1", has_header= True, truncate_ragged_lines= True, 
+                infer_schema= False, schema_overrides=schema, ignore_errors= True).columns
+    df = pl.read_csv(file_path, encoding="latin1", n_rows = 5, has_header= False, truncate_ragged_lines= True, 
+                infer_schema= False, ignore_errors= True)
+    row_lengths = [] #stores lengths of all rows
+    for i in range(5): #iterates through first 5 rows
+        row = list(df.row(i))
+        score = 0
+        for val in row:
+            score += find_best_match(str(val), map[1:])[1]
+        row_lengths.append(score)
     max_row = max(row_lengths) #gets the row with the maximum length
 
-    #print(file_path)
-    #print(row_lengths)
-    #print(f"{max_row}\n")
     return row_lengths.index(max_row), max_row
+
+find_header_row("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/364195126-1598845828_presence-central-and-suburban-hospitals-network_standardcharges.csv", "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals(Final Master List)-2.csv"
+)
 
 """
 iterates through a directory of files and adds the headers to a mapping file for 
@@ -178,4 +186,4 @@ def standardize_file(file, mapping_file):
 mapping_file = "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals(Final Master List)-2.csv"
 f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/223682760_riveredge_standardcharges.csv"
 directory = "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicago Hospital Transparency Data"
-create_mapping(directory, mapping_file, True, False)
+#create_mapping(directory, mapping_file, False, False)
