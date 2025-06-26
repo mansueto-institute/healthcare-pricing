@@ -1,4 +1,3 @@
-import pandas as pd
 import os
 import glob
 import polars as pl
@@ -32,8 +31,6 @@ def process_file(file_path, output_dir):
 #     'standard_charge|Blue_Cross|Commercial|negotiated_dollar',	'standard_charge|Blue_Cross|Commercial|negotiated_percentage'
 # ]
     header_row = find_header_row(file_path)
-    print(header_row)
-
 
     # Checking header is found
     if header_row is None:
@@ -42,7 +39,7 @@ def process_file(file_path, output_dir):
 
     try:
         df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",
-                              truncate_ragged_lines=True,infer_schema_length=0, ignore_errors=True)
+                                truncate_ragged_lines=True,infer_schema_length=0)
     
     except Exception as e:
         print(f"Failed to read {file_path}: {e}")
@@ -77,6 +74,9 @@ def process_file(file_path, output_dir):
     if not value_vars:
         print(f"No insurance columns found in: {file_path}")
         return
+    print("--temp write 1")
+    df.write_parquet("tmp.parquet")
+    df = pl.scan_parquet("tmp.parquet")
 
     # pivot from wide to long
     df_long = df.unpivot(index = id_vars, on = value_vars, variable_name="field", 
@@ -88,7 +88,7 @@ def process_file(file_path, output_dir):
 
     # tagging whether field has insurance info or not --> useful to us
     df_long = df_long.with_columns(
-    (df_long["field"].str.count_matches(r"\|") > 1).alias("useful_field")
+    (pl.col("field").str.count_matches(r"\|") > 1).alias("useful_field")
 )
 
     
@@ -99,9 +99,7 @@ def process_file(file_path, output_dir):
     .select("field")
     .unique()
 )
-    
-    # renaming column
-    unique_fields.columns = ["field"]
+
 
    #spliting fiels on  | to separare it into type of payment, insurance plan and name, and methodology used
     split_fields = unique_fields.with_columns(
@@ -132,11 +130,11 @@ def process_file(file_path, output_dir):
     id_vars.append('insurance_name')
     #print(id_vars)
 
-    df_wide = df_long.pivot(
+    df_wide = df_long.collect().pivot(
         values = 'value', 
         index = id_vars, 
-        columns = 'split_list',
-        aggregate_function= 'first')
+        on = 'split_list',
+        aggregate_function = 'first').lazy()
     # print(df_wide.select(['description', 'Code|1', 'insurance_name',
     #                       'additional_payer_notes', 
     #                       'standard_charge|negotiated_dollar', 
@@ -186,18 +184,22 @@ def process_file(file_path, output_dir):
 
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
-    df_wide.write_parquet(output_path)
+    df_wide.sink_parquet(output_path)
     print(f"✅ Processed: {file_path} → {output_path}")
 
 def batch_process_directory(input_dir, output_dir):
     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
     for file_path in csv_files:
+        output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
+        if "Northwestern" in file_path or os.path.exists(output_path):    
+            print(f"Skipping file: {file_path}")
+            continue
         print(file_path)
         process_file(file_path, output_dir)
 
 # === RUN THE SCRIPT ===
 batch_process_directory(
-    input_dir='/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Files_To_Pivot',
-    output_dir='/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/test_pivot'
+    input_dir='data/Files_To_Pivot',
+    output_dir='data/test_pivot'
 )
 
