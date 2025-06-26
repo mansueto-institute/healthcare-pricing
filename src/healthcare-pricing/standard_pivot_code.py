@@ -185,8 +185,8 @@ def process_file(file_path, output_dir):
 #     # df_export = df_long[id_vars + ["payer_name", "plan_name", "field_name", "value"]]
 
     os.makedirs(output_dir, exist_ok=True)
-    output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_long.csv"))
-    df_wide.write_csv(output_path)
+    output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
+    df_wide.write_parquet(output_path)
     print(f"✅ Processed: {file_path} → {output_path}")
 
 def batch_process_directory(input_dir, output_dir):
