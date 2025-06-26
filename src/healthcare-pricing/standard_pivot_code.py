@@ -102,9 +102,8 @@ def process_file(file_path, output_dir):
     
     # renaming column
     unique_fields.columns = ["field"]
-    print(unique_fields)
-    
-   # spliting fiels on  | to separare it into type of payment, insurance plan and name, and methodology used
+
+   #spliting fiels on  | to separare it into type of payment, insurance plan and name, and methodology used
     split_fields = unique_fields.with_columns(
     pl.col("field")
       .str.replace("|PPO", " PPO",literal=True)
@@ -119,19 +118,32 @@ def process_file(file_path, output_dir):
         pl.col("insurance_name").first(),
         pl.col("split_list")
     ).with_columns(
-        pl.col("split_list").list.join("|")
-    )
-
-    
-    print(split_fields)
-
-
-
+        pl.col("split_list")
+        .list.eval(pl.element().str.strip_chars())
+        .list.filter(pl.element() != "")
+        .alias("split_list")
+    ).with_columns(
+        pl.col("split_list").list.join("|"))
 
 
+    #print(split_fields['split_list'].unique())
     df_long = df_long.join(split_fields, on="field")
-    print(df_long.filter((pl.col("Code|1") == "81241") & (pl.col("field").str.contains("standard_charge|Blue Cross of"))))
-   
+    #print(df_long)
+    id_vars.append('insurance_name')
+    #print(id_vars)
+
+    df_wide = df_long.pivot(
+        values = 'value', 
+        index = id_vars, 
+        columns = 'split_list',
+        aggregate_function= 'first')
+    # print(df_wide.select(['description', 'Code|1', 'insurance_name',
+    #                       'additional_payer_notes', 
+    #                       'standard_charge|negotiated_dollar', 
+    #                       'standard_charge|negotiated_percentage', 
+    #                       'standard_charge|methodology',
+    #                       'estimated_amount']))
+
 
 #     split_fields = pd.concat([split_fields, unique_fields], axis=1)
 #     print(split_fields)
@@ -172,14 +184,14 @@ def process_file(file_path, output_dir):
 
 #     # df_export = df_long[id_vars + ["payer_name", "plan_name", "field_name", "value"]]
 
-#     # os.makedirs(output_dir, exist_ok=True)
-#     # output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_long.csv"))
-#     # df_long_con.to_csv(output_path, index=False)
-#     # print(f"✅ Processed: {file_path} → {output_path}")
+    os.makedirs(output_dir, exist_ok=True)
+    output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_long.csv"))
+    df_wide.write_csv(output_path)
+    print(f"✅ Processed: {file_path} → {output_path}")
 
 def batch_process_directory(input_dir, output_dir):
     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
-    for file_path in csv_files[:1]:
+    for file_path in csv_files:
         print(file_path)
         process_file(file_path, output_dir)
 
