@@ -33,21 +33,23 @@ def process_file(file_path, output_dir):
 
 
     #Identify id_vars using common known column parts
-    id_vars = [col for col in df.columns if any(prefix in col.lower() for prefix in [
+    id_vars = [col for col in df.columns if any(prefix.lower() in col.lower() for prefix in [
+        "CDM","CATEGORY",
         'description', 'code', 'billing_class', 'setting',
         'drug_unit_of_measurement', 'drug_type_of_measurement',
         'modifiers', 'standard_charge | gross', 'standard_charge|discounted_cash',
-        'standard_charge|min', 'standard_charge | max'])]
+        'standard_charge|min', 'standard_charge | max', 'additional_generic_notes'])]
 
     #these are the variables that will uniquely identify each row
     id_vars = []
     for col in df.columns:
         for prefix in [
+        "CDM","CATEGORY",
         'description', 'code', 'billing_class', 'setting',
         'drug_unit_of_measurement', 'drug_type_of_measurement',
         'modifiers', 'standard_charge|gross', 'standard_charge|discounted_cash',
-        'standard_charge|min', 'standard_charge|max']:
-            if prefix in col.lower().replace(" ", ""):
+        'standard_charge|min', 'standard_charge|max', 'additional_generic_notes']:
+            if prefix.lower() in col.lower().replace(" ", ""):
                 id_vars.append(col)
                 break
     for c in df.columns:
@@ -59,11 +61,9 @@ def process_file(file_path, output_dir):
 
     # the variables that we will melt
     value_vars = [col for col in df.columns if col not in id_vars]
-    print(value_vars)
     if not value_vars:
         print(f"No insurance columns found in: {file_path}")
         return
-    print("--temp write 1")
     df.write_parquet("tmp.parquet")
     df = pl.scan_parquet("tmp.parquet")
 
@@ -84,14 +84,19 @@ def process_file(file_path, output_dir):
     unique_fields = (
     df_long
     .select("field")
-    .unique()
+    .unique().filter(
+        pl.col("field").str.contains(r"\|")
+    )
 ) 
 
+    print(df_long
+    .select("field")
+    .unique().filter(
+        ~pl.col("field").str.contains(r"\|")
+    ).collect())
 
 
    #spliting fiels on  | to separare it into type of payment, insurance plan and name, and methodology used
-    print(unique_fields.collect())
-    print(file_path)
     split_fields = unique_fields.with_columns(
     pl.col("field")
       .str.split("|")
@@ -138,7 +143,7 @@ def process_file(file_path, output_dir):
     df_wide = df_long.collect().pivot(
         values = 'value', 
         index = id_vars, 
-        columns = 'split_list',
+        on = 'split_list',
         aggregate_function = 'first').lazy()
   
 
@@ -166,10 +171,14 @@ def batch_process_directory(input_dir, output_dir):
     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
     for file_path in csv_files:
         print(file_path)
+        output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
+        if os.path.exists(output_path):
+            print(f"File already processed: {output_path}")
+            continue
         process_file(file_path, output_dir)
 
 # === RUN THE SCRIPT ===
 batch_process_directory(
-    input_dir='/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Files_To_Pivot',
-    output_dir='/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Pivoted_2706'
+    input_dir='data/Files_To_Pivot',
+    output_dir='data/Pivoted_2706'
 )
