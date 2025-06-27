@@ -11,7 +11,8 @@ warnings.filterwarnings("ignore", category=UserWarning) #this removes print warn
 
 load_dotenv()
 mapping_file = os.getenv("COL_MAPPING_FILE")
-IDS = ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" , 
+
+ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" , 
                      "code|1","code|1|type","code|2", "code|2|type", "code|3","code|3|type", "code|4", "code|4|type", 
                      "code|5", "code|5|type", "Drug Type", "Drug Unit", "Standard Charge|Gross", 
                      "Standard Charge|Min", "Standard Charge|Max", "Standard Charge|Discounted Cash","Charge|Discounted Cash", 
@@ -271,15 +272,26 @@ def join_files(directory):
             dfs.append(df)
     
     return pl.concat(dfs, how="diagonal")
+"""
+psuedocode:
 
+standardize the files and concat together
+run .unique on the payer name and plan name columns
+create two new mappings, one for payer name, the other for plan names
+rename the values based on the mapping
+
+loop through standardized insurance names:
+filter for unstandardized insurance names
+df = df.with_columns(pl.col("payer name").replace([unstandardized insurance names], [standardized insurance names] * len([unstandardized insurance names])))
+"""
 
 #create_mapping(directory, mapping_file, False, True)
 
 
 f1 = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/46-5717505_ChicagoBehavioralHospital_StandardCharges.csv"
 f2 = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/223682760_riveredge_standardcharges.csv"
-df1 = standardize_file(f1, mapping_file, IDS)
-df2 = standardize_file(f2, mapping_file, IDS)
+df1 = standardize_file(f1, mapping_file, ordered_ids)
+df2 = standardize_file(f2, mapping_file, ordered_ids)
 
 print(df1)
 print(df2)
