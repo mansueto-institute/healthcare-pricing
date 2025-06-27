@@ -24,9 +24,11 @@ def process_file(file_path, output_dir):
         df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",
                                 truncate_ragged_lines=True,infer_schema_length=0)
     
-    except Exception as e:
-        print(f"Failed to read {file_path}: {e}")
-        return
+    except pl.exceptions.ComputeError:
+       df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",
+                                truncate_ragged_lines=True,
+                                infer_schema_length=0, 
+                                quote_char=None)
     
     # Cleaning column names
     df.columns = [col.strip() for col in df.columns]
@@ -135,6 +137,8 @@ def process_file(file_path, output_dir):
     output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
     df_wide.sink_parquet(output_path)
     print(f"✅ Processed: {file_path} → {output_path}")
+
+    return df_wide
 
 # def batch_process_directory(input_dir, output_dir):
 #     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
