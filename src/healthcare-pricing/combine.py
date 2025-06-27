@@ -66,12 +66,9 @@ header_col[str]: other word to be compared against the first
 
 returns score[float] the similarity score between the two strings
 """
-def similar(word, header_col, drop_nums = False):
+def similar(word, header_col):
     words = set(clean(word)) #cleans words first before comparison
     headers = set(clean(header_col))
-
-    if drop_nums:
-        words = [s for s in word if not s.isdigit()]
 
     union = words | headers
     if not union:  #avoid divide by zero if both sets are empty
@@ -81,6 +78,8 @@ def similar(word, header_col, drop_nums = False):
         
     word_str = " ".join(map(str, words)).lower()
     header_str = " ".join(map(str, headers)).lower()
+
+    word_str = [s for s in word_str if not s.isdigit()] #drops numbers
 
     char_ratio = SequenceMatcher(None, word_str, header_str).ratio()
 
@@ -138,7 +137,7 @@ def find_header_row(file_path, headers):
         row = list(df.row(i))
         score = 0
         for val in row:
-            score += find_best_match(str(val), headers)[1]
+            score += find_best_match(str(val), headers, True)[1]
         row_lengths.append(score)
     max_row = max(row_lengths) #gets the row with the maximum length
 
@@ -159,37 +158,24 @@ returns mapping file with new mappings
 def get_best_matches(id_names, mapping_df, value_list, id_col, min_val, max_val, check1=False):
     matched = set()
     new_rows = []
-    value_set = set(value_list)
     
-    # Collect existing matches
-    existing_matches = {}
-    for col in id_names:
-        col_list = mapping_df.filter(pl.col(id_col) == col)["col"].to_list()
-        existing_matches[col] = set(col_list)
-        matched.update(col_list)
-    
-    # For each unmatched value, find its best ID match
-    unmatched_values = value_set - matched
-    
-    for value in unmatched_values:
-        best_id = None
-        best_score = 0
+    for val in value_list:
+        existing_mappings = mapping_df.filter(pl.col("col") == val) #check if value is already mapped to an ID
+        if not existing_mappings.is_empty():
+            matched.add(val)
+            continue
+            
+        match, score = find_best_match(val, id_names) #find best matching ID for this value
         
-        for col in id_names:
-            # Skip if this value already matches this ID
-            if value in existing_matches[col]:
-                continue
-                
-            match, score = find_best_match(col, [value], True)
-            if score > best_score and score > max_val:
-                best_score = score
-                best_id = col
-        
-        if best_id:
-            new_rows.append({id_col: best_id, "col": value})
-            matched.add(value)
+        if min_val < score < max_val and check1:
+            print(f"potential match:\nValue: {val}\nID: {match}\nScore: {score}\n")
+            
+        if score > max_val:
+            new_rows.append({id_col: match, "col": val})
+            matched.add(val)
     
     return new_rows, matched
+
 
 def create_headers_mapping(directory, mapping_file, check1 = False, check2 = False):
 
@@ -259,10 +245,8 @@ def create_insurance_mapping(directory, insurance_mapping_file, type_check, chec
         insurance_list = standard_file.select(type_check).unique().to_series().to_list()
         insurance_set = set(insurance_list)
 
-        matches, matched_set = get_best_matches(
-            id_names, insurance_map, insurance_list,
-            id_col="id", min_val=0.0, max_val=0.24, check1=check1
-        )
+        matches, matched_set = get_best_matches(id_names, insurance_map, insurance_list, 
+                id_col="id", min_val=0.0, max_val=0.24, check1=check1)
 
         new_rows.extend(matches)
 
@@ -347,7 +331,6 @@ def join_files(directory, mapping_file):
     return pl.concat(dfs, how="diagonal")
 
 if __name__ == "__main__":
-
     #df = join_files("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder", mapping_file)
     #df.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/joined.csv")
     #print(df)
@@ -358,7 +341,7 @@ if __name__ == "__main__":
     #print(lst)
 
     test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
-    df = create_insurance_mapping(test_dir, plan_mapping_file, "Plan Name", True, True)
+    df = create_insurance_mapping(test_dir, plan_mapping_file, "Plan Name", False, True)
     #df = create_headers_mapping(test_dir, mapping_file, False, True)
 
     print(df)
