@@ -21,12 +21,10 @@ def process_file(file_path, output_dir):
         return
 
     try:
-        df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",
-                                truncate_ragged_lines=True,infer_schema_length=0)
+        df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",infer_schema_length=0)
     
     except pl.exceptions.ComputeError:
        df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",
-                                truncate_ragged_lines=True,
                                 infer_schema_length=0, 
                                 quote_char=None)
     
@@ -52,16 +50,23 @@ def process_file(file_path, output_dir):
             if prefix in col.lower().replace(" ", ""):
                 id_vars.append(col)
                 break
-    
+    for c in df.columns:
+        try:
+            int(c)
+            id_vars.append(c)  # Add numeric columns as id_vars
+        except ValueError:
+            pass 
 
     # the variables that we will melt
     value_vars = [col for col in df.columns if col not in id_vars]
+    print(value_vars)
     if not value_vars:
         print(f"No insurance columns found in: {file_path}")
         return
     print("--temp write 1")
     df.write_parquet("tmp.parquet")
     df = pl.scan_parquet("tmp.parquet")
+
 
     # pivot from wide to long
     df_long = df.unpivot(index = id_vars, on = value_vars, variable_name="field", 
@@ -80,8 +85,13 @@ def process_file(file_path, output_dir):
     df_long
     .select("field")
     .unique()
-)
+) 
+
+
+
    #spliting fiels on  | to separare it into type of payment, insurance plan and name, and methodology used
+    print(unique_fields.collect())
+    print(file_path)
     split_fields = unique_fields.with_columns(
     pl.col("field")
       .str.split("|")
@@ -118,18 +128,17 @@ def process_file(file_path, output_dir):
         .alias("split_list")
     ).with_columns(
         pl.col("split_list").list.join("|"))
+    
+
 
     df_long = df_long.join(split_fields, on="field")
     #print(df_long)
     id_vars.append('insurance_name')
-    #print(id_vars)
-
-
     # pivot back to wide
     df_wide = df_long.collect().pivot(
         values = 'value', 
         index = id_vars, 
-        on = 'split_list',
+        columns = 'split_list',
         aggregate_function = 'first').lazy()
   
 
@@ -156,13 +165,11 @@ def process_file(file_path, output_dir):
 def batch_process_directory(input_dir, output_dir):
     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
     for file_path in csv_files:
-        if "992171028_SaintMaryOfNazarethHospital_StandardCharges.csv" in file_path:
-            print(file_path)
-            process_file(file_path, output_dir)
+        print(file_path)
+        process_file(file_path, output_dir)
 
 # === RUN THE SCRIPT ===
 batch_process_directory(
-    input_dir='data/Files_To_Pivot',
-    output_dir='data/test_pivot'
+    input_dir='/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Files_To_Pivot',
+    output_dir='/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Pivoted_2706'
 )
-
