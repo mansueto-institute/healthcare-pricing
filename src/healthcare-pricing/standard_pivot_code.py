@@ -21,12 +21,10 @@ def process_file(file_path, output_dir):
         return
 
     try:
-        df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",
-                                truncate_ragged_lines=True,infer_schema_length=0)
+        df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",infer_schema_length=0)
     
     except pl.exceptions.ComputeError:
        df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",
-                                truncate_ragged_lines=True,
                                 infer_schema_length=0, 
                                 quote_char=None)
     
@@ -35,33 +33,40 @@ def process_file(file_path, output_dir):
 
 
     #Identify id_vars using common known column parts
-    id_vars = [col for col in df.columns if any(prefix in col.lower() for prefix in [
+    id_vars = [col for col in df.columns if any(prefix.lower() in col.lower() for prefix in [
+        "CDM","CATEGORY",
         'description', 'code', 'billing_class', 'setting',
         'drug_unit_of_measurement', 'drug_type_of_measurement',
         'modifiers', 'standard_charge | gross', 'standard_charge|discounted_cash',
-        'standard_charge|min', 'standard_charge | max'])]
+        'standard_charge|min', 'standard_charge | max', 'additional_generic_notes'])]
 
     #these are the variables that will uniquely identify each row
     id_vars = []
     for col in df.columns:
         for prefix in [
+        "CDM","CATEGORY",
         'description', 'code', 'billing_class', 'setting',
         'drug_unit_of_measurement', 'drug_type_of_measurement',
         'modifiers', 'standard_charge|gross', 'standard_charge|discounted_cash',
-        'standard_charge|min', 'standard_charge|max']:
-            if prefix in col.lower().replace(" ", ""):
+        'standard_charge|min', 'standard_charge|max', 'additional_generic_notes']:
+            if prefix.lower() in col.lower().replace(" ", ""):
                 id_vars.append(col)
                 break
-    
+    for c in df.columns:
+        try:
+            int(c)
+            id_vars.append(c)  # Add numeric columns as id_vars
+        except ValueError:
+            pass 
 
     # the variables that we will melt
     value_vars = [col for col in df.columns if col not in id_vars]
     if not value_vars:
         print(f"No insurance columns found in: {file_path}")
         return
-    print("--temp write 1")
     df.write_parquet("tmp.parquet")
     df = pl.scan_parquet("tmp.parquet")
+
 
     # pivot from wide to long
     df_long = df.unpivot(index = id_vars, on = value_vars, variable_name="field", 
@@ -79,8 +84,18 @@ def process_file(file_path, output_dir):
     unique_fields = (
     df_long
     .select("field")
-    .unique()
-)
+    .unique().filter(
+        pl.col("field").str.contains(r"\|")
+    )
+) 
+
+    print(df_long
+    .select("field")
+    .unique().filter(
+        ~pl.col("field").str.contains(r"\|")
+    ).collect())
+
+
    #spliting fiels on  | to separare it into type of payment, insurance plan and name, and methodology used
     split_fields = unique_fields.with_columns(
     pl.col("field")
@@ -118,13 +133,12 @@ def process_file(file_path, output_dir):
         .alias("split_list")
     ).with_columns(
         pl.col("split_list").list.join("|"))
+    
+
 
     df_long = df_long.join(split_fields, on="field")
     #print(df_long)
     id_vars.append('insurance_name')
-    #print(id_vars)
-
-
     # pivot back to wide
     df_wide = df_long.collect().pivot(
         values = 'value', 
@@ -156,13 +170,15 @@ def process_file(file_path, output_dir):
 def batch_process_directory(input_dir, output_dir):
     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
     for file_path in csv_files:
-        if "992171028_SaintMaryOfNazarethHospital_StandardCharges.csv" in file_path:
-            print(file_path)
-            process_file(file_path, output_dir)
+        print(file_path)
+        output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
+        if os.path.exists(output_path):
+            print(f"File already processed: {output_path}")
+            continue
+        process_file(file_path, output_dir)
 
 # === RUN THE SCRIPT ===
 batch_process_directory(
     input_dir='data/Files_To_Pivot',
-    output_dir='data/test_pivot'
+    output_dir='data/Pivoted_2706'
 )
-
