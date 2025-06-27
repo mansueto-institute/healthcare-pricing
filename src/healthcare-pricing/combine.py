@@ -44,11 +44,13 @@ def clean(word, make_stems = True):
     if make_stems:
         stems = [t[:3] for t in cleaned if len(t) >= 4]
 
-    return set(stems + cleaned)
+    return stems + cleaned
+
+print(clean("code|1|type|type", False))
 
 def similar_rows(word, header_col):
-    words = clean(word, make_stems = False) #cleans words first before comparison
-    headers = clean(header_col, make_stems = False)
+    words = set(clean(word, make_stems = False)) #cleans words first before comparison
+    headers = set(clean(header_col, make_stems = False))
 
     union = words | headers
     if not union:  #avoid divide by zero if both sets are empty
@@ -68,8 +70,8 @@ header_col[str]: other word to be compared against the first
 returns score[float] the similarity score between the two strings
 """
 def similar(word, header_col):
-    words = clean(word) #cleans words first before comparison
-    headers = clean(header_col)
+    words = set(clean(word)) #cleans words first before comparison
+    headers = set(clean(header_col))
 
     union = words | headers
     if not union:  #avoid divide by zero if both sets are empty
