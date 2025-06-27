@@ -48,6 +48,10 @@ def find_header_row(file_path):
             row_lengths.append(num_cols)
     
     max_row = max(row_lengths) #gets the row with the maximum length
+
+    #print(file_path)
+    #print(row_lengths)
+    #print(f"{max_row}\n")
     return row_lengths.index(max_row), max_row
 
 """
@@ -63,7 +67,7 @@ check2 [bool]: optional, prints column names from directory files that did not h
 returns mapping file with new mappings
 """
 def create_mapping(directory, mapping_file, check1 = False, check2 = False):
-    map = pl.read_csv(mapping_file, has_header = True, encoding = "latin1") #mapping file data frame
+    map = pl.read_csv(mapping_file, has_header=True, encoding="utf8")
 
     new_mappings = {col: set() for col in map.columns} 
 
@@ -83,10 +87,11 @@ def create_mapping(directory, mapping_file, check1 = False, check2 = False):
                 
         headers_set = set(headers)
 
-        row_series = map.select(0).to_series()
+        row_series = map.select(0).to_series().to_list()
+        row_value = str(header_idx + 1)
 
-        if header_idx + 1 not in row_series:
-            new_mappings[map.columns[0]].add(header_idx + 1) #adds the row to the sheet
+        if row_value not in row_series:
+            new_mappings[map.columns[0]].add(header_idx + 1)
 
         headers_matched = set() #used to check if all headers get matched
 
@@ -100,18 +105,17 @@ def create_mapping(directory, mapping_file, check1 = False, check2 = False):
             #need to check all of the code columns actually
             if not intersect:
                 match, match_score = find_best_match(col, headers)
-                if match_score < 0.5 and match_score > 0.0 and check1:
+                if 0.0 < match_score < 0.51 and check1:
                     print(f"potential match: \nMatch:{match} \nColumn: {col} \nScore: {match_score} \n")
-                else:
+                if match_score >= 0.51:
                     new_mappings[col].add(match)
                     headers_matched.add(match)
                 
         to_be_matched = headers_set.difference(headers_matched)
-        
+
         if check2 and to_be_matched:
             print(f"CHECK COLUMNS NOT MATCHED IN: {file}")
             print(f"header columns:\n{to_be_matched}\n")
-
 
     ret = []
     for col in new_mappings:
@@ -122,9 +126,9 @@ def create_mapping(directory, mapping_file, check1 = False, check2 = False):
 
     new_diag = pl.concat(ret, how="diagonal")
     map = pl.concat([map, new_diag], how="vertical")
+    print(map)
         
     map.write_csv("/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals(Final Master List)-2.csv")
-
     print("mapping complete!")   
 
 def pad_series(series_list, file_height):
@@ -174,4 +178,4 @@ def standardize_file(file, mapping_file):
 mapping_file = "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals(Final Master List)-2.csv"
 f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/223682760_riveredge_standardcharges.csv"
 directory = "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicago Hospital Transparency Data"
-create_mapping(directory, mapping_file, False, True)
+create_mapping(directory, mapping_file, True, False)
