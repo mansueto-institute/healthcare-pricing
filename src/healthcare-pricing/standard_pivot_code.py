@@ -215,7 +215,6 @@ def process_file(file_path, output_dir):
 
 #     # df_export = df_long[id_vars + ["payer_name", "plan_name", "field_name", "value"]]
 
-<<<<<<< HEAD
     # os.makedirs(output_dir, exist_ok=True)
     # output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
     # df_wide.write_parquet(output_path)
@@ -223,8 +222,7 @@ def process_file(file_path, output_dir):
 
 def batch_process_directory(input_dir, output_dir):
     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
-=======
-<<<<<<< HEAD
+
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
     df_wide.sink_parquet(output_path)
@@ -239,7 +237,7 @@ def batch_process_directory(input_dir, output_dir):
             continue
         print(file_path)
         process_file(file_path, output_dir)
-=======
+
     # os.makedirs(output_dir, exist_ok=True)
     # output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
     # df_wide.write_parquet(output_path)
@@ -247,15 +245,11 @@ def batch_process_directory(input_dir, output_dir):
 
 def batch_process_directory(input_dir, output_dir):
     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
->>>>>>> main
+
     process_file('/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Files_To_Pivot/992171028_SaintMaryOfNazarethHospital_StandardCharges.csv', output_dir)
     # for file_path in csv_files:
     #     print(file_path)
     #     process_file(file_path, output_dir)
-<<<<<<< HEAD
-=======
->>>>>>> sarah
->>>>>>> main
 
 # === RUN THE SCRIPT ===
 batch_process_directory(
