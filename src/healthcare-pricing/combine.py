@@ -46,8 +46,6 @@ def clean(word, make_stems = True):
 
     return stems + cleaned
 
-print(clean("code|1|type|type", False))
-
 def similar_rows(word, header_col):
     words = set(clean(word, make_stems = False)) #cleans words first before comparison
     headers = set(clean(header_col, make_stems = False))
@@ -230,14 +228,12 @@ returns df [dataframe] of the standardized version of the file
 """
 def standardize_file(file, mapping_file, ordered_ids):
 
-    hospital_map = pl.read_csv(mapping_file, has_header = True, encoding = "utf8", 
-        truncate_ragged_lines=True,infer_schema_length=0).cast(pl.String)
-    
+    hospital_map = pl.read_csv(mapping_file, has_header = True, encoding = "utf8", infer_schema_length=0).cast(pl.String)
     hospital_map = hospital_map.filter(pl.col("id") != "row")
 
     header_idx = find_header_row(file, ordered_ids)[0] #finds hospital header row
-    hospital_file = pl.read_csv(file, skip_rows = header_idx, has_header=True,encoding="latin1",
-                truncate_ragged_lines=True,infer_schema_length=0, quote_char=None) #list of column headers
+
+    hospital_file = pl.read_csv(file, skip_rows = header_idx, has_header=True,encoding="latin1",infer_schema_length=0, quote_char=None) #list of column headers
         
     hospital_file = hospital_file.with_columns(
         pl.lit(str(file).split("/")[-1].replace(".csv", "")).alias("hospital name")
@@ -246,9 +242,11 @@ def standardize_file(file, mapping_file, ordered_ids):
     visited = set()
     current_mapping = {} #key, val pairs of old column name to new column name
     for c in hospital_file.columns:
-        new_col = hospital_map.filter(pl.col("col") == c).select("id") #gets new col name
+        new_col = hospital_map.filter(pl.col("col") == c).select("id")
         if not new_col.is_empty():
             col_val = new_col.item(0, 0)
+            if col_val == "Payer Name":
+                print(f"Mapped 'Payer Name' to original column: {c}")
             current_mapping[c] = col_val
             visited.add(col_val)
 
@@ -258,19 +256,23 @@ def standardize_file(file, mapping_file, ordered_ids):
     
     for c in missing_ids:
         if c is not None:
-            hospital_file = hospital_file.with_columns(pl.lit(None).alias(c))
-    
-    hospital_file = hospital_file.select(["hospital name", *ordered_ids])
+            hospital_file = hospital_file.with_columns(pl.lit(None, dtype = pl.String).alias(c))
 
+    final_order = ["hospital name"] + ordered_ids
+
+    hospital_file = hospital_file.select(final_order)
+    
     return hospital_file
 
-def join_files(directory):
+def join_files(directory, mapping_file):
     dfs = []
     for file in os.listdir(directory):
         if file.endswith(".csv"):
+
             full_path = os.path.join(directory, file)
-            df = pl.read_csv(full_path, infer_schema_length=0)
-            
+
+            df = standardize_file(full_path, mapping_file, ordered_ids)
+
             dfs.append(df)
     
     return pl.concat(dfs, how="diagonal")
@@ -289,17 +291,17 @@ df = df.with_columns(pl.col("payer name").replace([unstandardized insurance name
 
 #create_mapping(directory, mapping_file, False, True)
 
+df = join_files("src/healthcare-pricing/test_folder", mapping_file)
+#df.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/joined.csv")
+#print(df)
 
-f1 = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/46-5717505_ChicagoBehavioralHospital_StandardCharges.csv"
-f2 = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/223682760_riveredge_standardcharges.csv"
-df1 = standardize_file(f1, mapping_file, ordered_ids)
-df2 = standardize_file(f2, mapping_file, ordered_ids)
+f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/364195126-1598845828_presence-central-and-suburban-hospitals-network_standardcharges.csv"
+df2 = pl.read_csv(f, skip_rows=2, truncate_ragged_lines=True, infer_schema_length=0)
 
-print(df1)
-print(df2)
+lst = df2["payer_name"]
+#print(lst.to_list())
 
-df1.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/standard_test_folder/1.csv")
-df2.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/standard_test_folder/2.csv")
+df3 = df.filter(pl.col("hospital name") == "364195126-1598845828_presence-central-and-suburban-hospitals-network_standardcharges").select("Payer Name")
+print(df3)
 
-joined = join_files("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/standard_test_folder")
-joined.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/joined.csv")
+print(df3.filter(pl.col("Payer Name").str.contains(r"^\d")))
