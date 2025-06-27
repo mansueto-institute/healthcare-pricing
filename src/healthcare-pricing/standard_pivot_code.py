@@ -67,31 +67,45 @@ def process_file(file_path, output_dir):
 
     
     # tagging whether field has insurance info or not --> useful to us
-    df_long = df_long.with_columns(
-    (pl.col("field").str.count_matches(r"\|") > 1).alias("useful_field")
-)
+#     df_long = df_long.with_columns(
+#     (pl.col("field").str.count_matches(r"\|") > 1).alias("useful_field")
+# )
+    # print(df_long.filter(~pl.col("useful_field")).select("field", "useful_field").unique().head(10).collect())
 
     
     #gives us unique field names that are useful
     unique_fields = (
     df_long
-    .filter(pl.col("useful_field"))
     .select("field")
     .unique()
 )
-
-
    #spliting fiels on  | to separare it into type of payment, insurance plan and name, and methodology used
     split_fields = unique_fields.with_columns(
     pl.col("field")
-      .str.replace("|PPO", " PPO",literal=True)
-      .str.replace("|HMO", " HMO",literal=True)
       .str.split("|")
       .alias("split_list")
     ).with_columns(
-        pl.col("split_list").list.get(1).alias("insurance_name")
-    ).explode(
-        "split_list").filter(pl.col("split_list") != pl.col("insurance_name")
+            pl.when(
+                (pl.col("field").str.contains("estimated") | pl.col("field").str.contains("additional"))
+            ).then(
+                pl.when(pl.col("field").str.count_matches(r"\|") == 1).then(
+                    pl.col("split_list").list.get(1).alias("insurance_name")
+                ).otherwise(
+                    pl.col("split_list").list.get(1).alias("insurance_name") + 
+                    "|" +
+                    pl.col("split_list").list.get(2).alias("insurance_name")
+            )).otherwise(
+                # no estimated or additional
+                pl.when(pl.col("field").str.count_matches(r"\|") == 2).then(
+                    pl.col("split_list").list.get(1).alias("insurance_name")
+                ).otherwise(
+                    pl.col("split_list").list.get(1).alias("insurance_name") + 
+                    "|" +
+                    pl.col("split_list").list.get(2).alias("insurance_name")
+                )
+            )
+        ).explode("split_list").filter(
+        ~pl.col("insurance_name").str.contains(pl.col("split_list"), literal=True)
     ).group_by("field").agg(
         pl.col("insurance_name").first(),
         pl.col("split_list")
@@ -102,7 +116,6 @@ def process_file(file_path, output_dir):
         .alias("split_list")
     ).with_columns(
         pl.col("split_list").list.join("|"))
-
 
     df_long = df_long.join(split_fields, on="field")
     #print(df_long)
@@ -120,7 +133,7 @@ def process_file(file_path, output_dir):
 
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
-    df_wide.write_parquet(output_path)
+    df_wide.sink_parquet(output_path)
     print(f"✅ Processed: {file_path} → {output_path}")
 
 # def batch_process_directory(input_dir, output_dir):
@@ -139,8 +152,9 @@ def process_file(file_path, output_dir):
 def batch_process_directory(input_dir, output_dir):
     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
     for file_path in csv_files:
-        print(file_path)
-        process_file(file_path, output_dir)
+        if "992171028_SaintMaryOfNazarethHospital_StandardCharges.csv" in file_path:
+            print(file_path)
+            process_file(file_path, output_dir)
 
 # === RUN THE SCRIPT ===
 batch_process_directory(
