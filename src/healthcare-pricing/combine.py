@@ -1,39 +1,118 @@
 import os
 import polars as pl
 import re
+from difflib import SequenceMatcher
 import warnings
-import csv
+from dotenv import load_dotenv
+from standard_pivot_code import process_file
 
-warnings.filterwarnings("ignore", category=UserWarning)
 
-def clean(word):
-    if word is None:
-        return ""
-    clean = re.sub(r"[^A-Za-z0-9 ]+", " ", word)  # replace any char not in A–Z, a–z, 0–9 or space with a space
-    cleaned_words = set(clean.lower().strip().split(" "))
-    return cleaned_words 
+warnings.filterwarnings("ignore", category=UserWarning) #this removes print warnings for uneven csv files
 
+load_dotenv()
+mapping_file = os.getenv("COL_MAPPING_FILE")
+IDS = ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" , 
+                     "code|1","code|1|type","code|2", "code|2|type", "code|3","code|3|type", "code|4", "code|4|type", 
+                     "code|5", "code|5|type", "Drug Type", "Drug Unit", "Standard Charge|Gross", 
+                     "Standard Charge|Min", "Standard Charge|Max", "Standard Charge|Discounted Cash","Charge|Discounted Cash", 
+                     "Estimated Amount|Insurance", "Compared Rates", "Payer Name", "Plan Name", "Insurance|Negotiated Dollar", "Insurance|Negotiated Percent", "Insurance|Methodology", "Insurance|Negotiated Algorithmn", 
+                     "Additional Payer Notes", "Additional Generic Notes"
+]
+
+f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/611899386_resilience-healthcare-west-suburban-medical-center-llc_standardcharges.csv"
+
+"""
+cleans and seperates a string into a list of words using regular expression for standardization
+
+word[str]: word to be cleaned
+
+returns cleaned words[set[str]]
+"""
+def clean(word, make_stems = True):
+    if word is None: #returns empty string for NULL words
+        return set()
+
+    # Replace non-alphanumeric characters with space, lowercase, then split into words
+    word = word.strip().lower()
+    word = word.replace("_", " ")
+    word = word.replace("|", " ")   # ← remove pipes the same way
+
+    cleaned = re.sub(r"[^A-Za-z0-9]+", " ", word).split()
+    stems = []
+
+    if make_stems:
+        stems = [t[:3] for t in cleaned if len(t) >= 4]
+
+    return set(stems + cleaned)
+
+def similar_rows(word, header_col):
+    words = clean(word, make_stems = False) #cleans words first before comparison
+    headers = clean(header_col, make_stems = False)
+
+    union = words | headers
+    if not union:  #avoid divide by zero if both sets are empty
+        return 0.0
+    
+    jaccard_score = len(words & headers) / len(words | headers) #divides the size of words and headers intersection by their union
+
+    return jaccard_score
+
+
+"""
+determines how similar a word is to another using Jaccard's scoring method
+
+word[str]: word to be compared
+header_col[str]: other word to be compared against the first
+
+returns score[float] the similarity score between the two strings
+"""
 def similar(word, header_col):
-    words = clean(word)
+    words = clean(word) #cleans words first before comparison
     headers = clean(header_col)
 
-    score = len(words & headers) / len(words | headers)
+    union = words | headers
+    if not union:  #avoid divide by zero if both sets are empty
+        return 0.0
+    
+    jaccard_score = len(words & headers) / len(words | headers) #divides the size of words and headers intersection by their union
+        
+    word_str = " ".join(map(str, words)).lower()
+    header_str = " ".join(map(str, headers)).lower()
+
+    char_ratio = SequenceMatcher(None, word_str, header_str).ratio()
+
+    score = 0.7 * jaccard_score + 0.3 * char_ratio
+
+    if "code" in words and "code" in headers:
+        for s in words:
+            if s.isdigit():
+                if s not in headers:
+                    score = 0.0
+
     return score
 
-def find_best_match(word, headers):
-    scores = []
+"""
+finds the best string match for a given word in a list of strings/words
+
+word[str]: word that needs to be matched
+headers[list[str]]: list of strings that word can be matched to
+
+returns list[best_match [str], max_score [int]]
+"""
+def find_best_match(word, headers, match_header = False):
+    scores = [] #tracks word scores
     for header in headers:
-        score = similar(word, header)
-        if score == 1.0: #perfect match
-            return header, 1.0
+        if match_header:
+            score = similar_rows(word, header)
+        else:
+            score = similar(word, header)
+        if score == 1.0: #perfect match, return immediately 
+            return [header, 1.0]
         else:
             scores.append(score)
         
-    max_score = max(scores) #this checks if code column numbers match, otherwise the score will be too high
+    max_score = max(scores) 
     best_match = headers[scores.index(max_score)]
-    if "code" in clean(word) and "code" in clean(best_match):
-        if list(clean(word))[0] != list(clean(best_match))[0]:
-            max_score = 0.0
 
     return [best_match, max_score]
 
@@ -41,26 +120,26 @@ def find_best_match(word, headers):
 """
 uses a file path to scan the first five rows of a file and detect the
 row which the header starts at
+
+file_path [str]: path to the file to find header row on
+headers [list[str]]: list of potential headers to be mapped to 
+
+returns row index[int] and match score for the header and mapping_file[int]
 """
-def find_header_row(file_path, mapping_file):
-    schema = {"row": pl.String}
-    map = pl.read_csv(mapping_file, encoding="latin1", has_header= True, truncate_ragged_lines= True, 
-                infer_schema= False, schema_overrides=schema, ignore_errors= True).columns
+def find_header_row(file_path, headers):
+
     df = pl.read_csv(file_path, encoding="latin1", n_rows = 5, has_header= False, truncate_ragged_lines= True, 
-                infer_schema= False, ignore_errors= True)
+                infer_schema= False, quote_char=None)
     row_lengths = [] #stores lengths of all rows
-    for i in range(5): #iterates through first 5 rows
+    for i in range(min(5, df.shape[0])): #iterates through first 5 rows
         row = list(df.row(i))
         score = 0
         for val in row:
-            score += find_best_match(str(val), map[1:])[1]
+            score += find_best_match(str(val), headers, True)[1]
         row_lengths.append(score)
     max_row = max(row_lengths) #gets the row with the maximum length
 
     return row_lengths.index(max_row), max_row
-
-find_header_row("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/364195126-1598845828_presence-central-and-suburban-hospitals-network_standardcharges.csv", "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals(Final Master List)-2.csv"
-)
 
 """
 iterates through a directory of files and adds the headers to a mapping file for 
@@ -74,49 +153,54 @@ check2 [bool]: optional, prints column names from directory files that did not h
 
 returns mapping file with new mappings
 """
+
 def create_mapping(directory, mapping_file, check1 = False, check2 = False):
-    map = pl.read_csv(mapping_file, has_header=True, encoding="utf8")
 
-    new_mappings = {col: set() for col in map.columns} 
+    schema = {"row": pl.String}
+    hospital_map = pl.read_csv(mapping_file, has_header=True, encoding="utf8", schema_overrides=schema)
 
+    id_names = hospital_map["id"].unique().to_list()
+
+    new_rows = []
     for file in os.listdir(directory): #loops through directory of files
         if not file.lower().endswith('.csv'):
             continue  # Skip non-CSV files
 
         full_path = os.path.join(directory, file)
 
-        header_idx, max_row = find_header_row(full_path) #finds header index
-    
-        if max_row >= 40:
-            continue
+        header_idx, _ = find_header_row(full_path, id_names) #finds header index
 
         headers = pl.read_csv(full_path, skip_rows = header_idx, has_header=True, n_rows=0,encoding="latin1",
-                              truncate_ragged_lines=True,infer_schema_length=0, ignore_errors=True).columns #list of column headers
+                              truncate_ragged_lines=True,infer_schema_length=0, quote_char=None).columns #list of column headers
+        
+        if(len(headers)) >= 40:
+            continue
                 
         headers_set = set(headers)
 
-        row_series = map.select(0).to_series().to_list()
+        row_series = hospital_map.select(0).to_series().to_list()
         row_value = str(header_idx + 1)
 
-        if row_value not in row_series:
-            new_mappings[map.columns[0]].add(header_idx + 1)
+        if row_value not in row_series: #if a potential header row index is not in the file, add it
+            new_rows.append({"id": "row", "col": row_value})
 
         headers_matched = set() #used to check if all headers get matched
 
-        for col in map.columns[1:]:
-            col_list = map[col].to_list()
+        for col in id_names[1:]: #goes all different id_names, excluding rows
+            #filter for specific id_names
+            col_list = hospital_map.filter(pl.col('id') == col)['col'] #finds items of matching ID in mapping_file
+            col_list = col_list.to_list() 
             col_set = set(col_list)
-            intersect = col_set.intersection(headers_set)
-
-            headers_matched.update(intersect)
+            intersect = col_set.intersection(headers_set) #checks to see if there is an exact match
+            headers_matched.update(intersect) 
 
             #need to check all of the code columns actually
-            if not intersect:
+            if not intersect: #if no exact match, look for best match
                 match, match_score = find_best_match(col, headers)
-                if 0.0 < match_score < 0.51 and check1:
+                if 0.13 < match_score < 0.3 and check1:
                     print(f"potential match: \nMatch:{match} \nColumn: {col} \nScore: {match_score} \n")
-                if match_score >= 0.51:
-                    new_mappings[col].add(match)
+                if match_score > 0.3: #if match score is high enough, automatically add the match to mapping_file
+                    new_rows.append({"id": col, "col": match})
                     headers_matched.add(match)
                 
         to_be_matched = headers_set.difference(headers_matched)
@@ -125,65 +209,83 @@ def create_mapping(directory, mapping_file, check1 = False, check2 = False):
             print(f"CHECK COLUMNS NOT MATCHED IN: {file}")
             print(f"header columns:\n{to_be_matched}\n")
 
-    ret = []
-    for col in new_mappings:
-        df = pl.DataFrame({
-            col: list(new_mappings[col])
-        })
-        ret.append(df)
+    if new_rows:
+        new_df = pl.DataFrame(new_rows)
+        hospital_map = pl.concat([hospital_map, new_df], how="vertical").unique(subset=['col'], keep="first")
 
-    new_diag = pl.concat(ret, how="diagonal")
-    map = pl.concat([map, new_diag], how="vertical")
-    print(map)
-        
-    map.write_csv("/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals(Final Master List)-2.csv")
-    print("mapping complete!")   
+    hospital_map.write_csv(mapping_file)
+    print("mapping complete!") 
+    return hospital_map  
 
-def pad_series(series_list, file_height):
+"""
+standardizes files based on a given mapping_file which includes all potential schemas the file may display
+
+file[str]: path to file that needs standardization
+mapping_file[file]: path to mapping file
+
+returns df [dataframe] of the standardized version of the file
+"""
+def standardize_file(file, mapping_file, ordered_ids):
+
+    hospital_map = pl.read_csv(mapping_file, has_header = True, encoding = "utf8", 
+        truncate_ragged_lines=True,infer_schema_length=0).cast(pl.String)
     
-    for idx, s in enumerate(series_list):
-        padding = file_height - s.len()
+    hospital_map = hospital_map.filter(pl.col("id") != "row")
 
-        if padding:
-            null_series = pl.repeat(None, padding, dtype = pl.String, eager=True) #creates a series of null values
-            s.extend(null_series)                           
-            series_list[idx] = s
-    
-    return series_list
-
-
-def standardize_file(file, mapping_file):
-
-    map = pl.read_csv(mapping_file, has_header = True, encoding = "latin1", 
-        truncate_ragged_lines=True,infer_schema_length=0, ignore_errors=True) #mapping file data frame
-
-    header_idx = find_header_row(file)[0]
-
+    header_idx = find_header_row(file, ordered_ids)[0] #finds hospital header row
     hospital_file = pl.read_csv(file, skip_rows = header_idx, has_header=True,encoding="latin1",
-                truncate_ragged_lines=True,infer_schema_length=0, ignore_errors=True) #list of column headers
+                truncate_ragged_lines=True,infer_schema_length=0, quote_char=None) #list of column headers
+        
+    hospital_file = hospital_file.with_columns(
+        pl.lit(str(file).split("/")[-1].replace(".csv", "")).alias("hospital name")
+    )
+
+    visited = set()
+    current_mapping = {} #key, val pairs of old column name to new column name
+    for c in hospital_file.columns:
+        new_col = hospital_map.filter(pl.col("col") == c).select("id") #gets new col name
+        if not new_col.is_empty():
+            col_val = new_col.item(0, 0)
+            current_mapping[c] = col_val
+            visited.add(col_val)
+
+    hospital_file = hospital_file.rename(current_mapping) #rename takes in a key [old col], value [new col] pair and renames columns
     
-    master = []
-    hospital_name = pl.Series("hospital name", [os.path.splitext(file)[0]] * hospital_file.height)
-    master.append(hospital_name)
+    missing_ids = set(ordered_ids) - visited
+    
+    for c in missing_ids:
+        if c is not None:
+            hospital_file = hospital_file.with_columns(pl.lit(None).alias(c))
+    
+    hospital_file = hospital_file.select(["hospital name", *ordered_ids])
 
-    for col in map.columns[1:]:
-        col_exists_in_file = False
-        for c in map.get_column(col):
-            if c in hospital_file.columns:
+    return hospital_file
 
-                master.append(hospital_file.get_column(c).rename(col))
-                col_exists_in_file = True
-                break
+def join_files(directory):
+    dfs = []
+    for file in os.listdir(directory):
+        if file.endswith(".csv"):
+            full_path = os.path.join(directory, file)
+            df = pl.read_csv(full_path, infer_schema_length=0)
+            
+            dfs.append(df)
+    
+    return pl.concat(dfs, how="diagonal")
 
-        if not col_exists_in_file:
-            master.append(pl.Series(col, [None] * hospital_file.height))
 
-    padded_master = pad_series(master, hospital_file.height) #makes each series the same length
-    df = pl.DataFrame(padded_master)
+#create_mapping(directory, mapping_file, False, True)
 
-    return df
 
-mapping_file = "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals(Final Master List)-2.csv"
-f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/223682760_riveredge_standardcharges.csv"
-directory = "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicago Hospital Transparency Data"
-#create_mapping(directory, mapping_file, False, False)
+f1 = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/46-5717505_ChicagoBehavioralHospital_StandardCharges.csv"
+f2 = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/223682760_riveredge_standardcharges.csv"
+df1 = standardize_file(f1, mapping_file, IDS)
+df2 = standardize_file(f2, mapping_file, IDS)
+
+print(df1)
+print(df2)
+
+df1.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/standard_test_folder/1.csv")
+df2.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/standard_test_folder/2.csv")
+
+joined = join_files("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/standard_test_folder")
+joined.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/joined.csv")
