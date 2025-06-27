@@ -102,6 +102,27 @@ def process_file(file_path, output_dir):
 
 
    #spliting fiels on  | to separare it into type of payment, insurance plan and name, and methodology used
+    # split_fields = unique_fields.with_columns(
+    # pl.col("field")
+    #   .str.replace("|PPO", " PPO",literal=True)
+    #   .str.replace("|HMO", " HMO",literal=True)
+    #   .str.split("|")
+    #   .alias("split_list")
+    # ).with_columns(
+    #     pl.col("split_list").list.get(1).alias("insurance_name")
+    # ).explode(
+    #     "split_list").filter(pl.col("split_list") != pl.col("insurance_name")
+    # ).group_by("field").agg(
+    #     pl.col("insurance_name").first(),
+    #     pl.col("split_list")
+    # ).with_columns(
+    #     pl.col("split_list")
+    #     .list.eval(pl.element().str.strip_chars())
+    #     .list.filter(pl.element() != "")
+    #     .alias("split_list")
+    # ).with_columns(
+    #     pl.col("split_list").list.join("|"))
+
     split_fields = unique_fields.with_columns(
     pl.col("field")
       .str.replace("|PPO", " PPO",literal=True)
@@ -119,9 +140,21 @@ def process_file(file_path, output_dir):
         pl.col("split_list")
         .list.eval(pl.element().str.strip_chars())
         .list.filter(pl.element() != "")
-        .alias("split_list")
-    ).with_columns(
-        pl.col("split_list").list.join("|"))
+        .alias("split_list"))
+    
+
+
+
+    # ).with_columns(
+    #     pl.col("split_list").list.join("|"))
+
+    
+    print(split_fields)
+
+
+
+
+
 
 
     #print(split_fields['split_list'].unique())
@@ -182,6 +215,7 @@ def process_file(file_path, output_dir):
 
 #     # df_export = df_long[id_vars + ["payer_name", "plan_name", "field_name", "value"]]
 
+<<<<<<< HEAD
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
     df_wide.sink_parquet(output_path)
@@ -196,6 +230,19 @@ def batch_process_directory(input_dir, output_dir):
             continue
         print(file_path)
         process_file(file_path, output_dir)
+=======
+    # os.makedirs(output_dir, exist_ok=True)
+    # output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
+    # df_wide.write_parquet(output_path)
+    # print(f"✅ Processed: {file_path} → {output_path}")
+
+def batch_process_directory(input_dir, output_dir):
+    csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
+    process_file('/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Files_To_Pivot/992171028_SaintMaryOfNazarethHospital_StandardCharges.csv', output_dir)
+    # for file_path in csv_files:
+    #     print(file_path)
+    #     process_file(file_path, output_dir)
+>>>>>>> sarah
 
 # === RUN THE SCRIPT ===
 batch_process_directory(
