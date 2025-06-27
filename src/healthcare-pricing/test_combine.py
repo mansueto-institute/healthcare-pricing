@@ -16,7 +16,7 @@ ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" ,
                      "Additional Payer Notes", "Additional Generic Notes"
 ]
 
-"""
+
 directory = "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicago Hospital Transparency Data"
 mapping_file = "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals(Final Master List)-2.csv"
 
@@ -49,7 +49,7 @@ for file in os.listdir(directory): #loops through directory of files
     )
 
     print(f"{file}: {list(raw_header)}\n") #prints all header rows for manual checking since files are so different, also tests find_best_match
-"""
+
 
 
 def test_clean1():
