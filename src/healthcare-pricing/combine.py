@@ -4,14 +4,15 @@ import re
 from difflib import SequenceMatcher
 import warnings
 from dotenv import load_dotenv
-from standard_pivot_code import process_file
+import shutil
 
 
 warnings.filterwarnings("ignore", category=UserWarning) #this removes print warnings for uneven csv files
 
 load_dotenv()
 mapping_file = os.getenv("COL_MAPPING_FILE")
-plan_mapping_file = os.getenv("PLAN_MAPPING_FILE")
+payer_mapping_file = os.getenv("PAYER_MAPPING_FILE")
+dir = os.getenv("DIR")
 
 ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" , 
                      "code|1","code|1|type","code|2", "code|2|type", "code|3","code|3|type", "code|4", "code|4|type", 
@@ -66,9 +67,14 @@ header_col[str]: other word to be compared against the first
 
 returns score[float] the similarity score between the two strings
 """
-def similar(word, header_col):
-    words = set(clean(word)) #cleans words first before comparison
+def similar(word, header_col, drop_nums = False):
+    words = clean(word) #cleans words first before comparison
     headers = set(clean(header_col))
+
+    if drop_nums:
+        words = [s for s in words if not s.isdigit()]
+
+    words = set(words)
 
     union = words | headers
     if not union:  #avoid divide by zero if both sets are empty
@@ -76,10 +82,8 @@ def similar(word, header_col):
     
     jaccard_score = len(words & headers) / len(words | headers) #divides the size of words and headers intersection by their union
         
-    word_str = " ".join(map(str, words)).lower()
-    header_str = " ".join(map(str, headers)).lower()
-
-    word_str = [s for s in word_str if not s.isdigit()] #drops numbers
+    word_str = " ".join(sorted(words)).lower()
+    header_str = " ".join(sorted(headers)).lower()
 
     char_ratio = SequenceMatcher(None, word_str, header_str).ratio()
 
@@ -107,7 +111,7 @@ def find_best_match(word, headers, match_header = False):
         if match_header:
             score = similar_rows(word, header)
         else:
-            score = similar(word, header)
+            score = similar(word, header, drop_nums=True)
         if score == 1.0: #perfect match, return immediately 
             return [header, 1.0]
         else:
@@ -155,59 +159,76 @@ check2 [bool]: optional, prints column names from directory files that did not h
 
 returns mapping file with new mappings
 """
-def get_best_matches(id_names, mapping_df, value_list, id_col, min_val, max_val, check1=False):
+def get_best_matches(id_names, mapping_df, value_list, id_col, max_val, check1=False):
     matched = set()
     new_rows = []
+    value_set = set(value_list)
     
-    for val in value_list:
-        existing_mappings = mapping_df.filter(pl.col("col") == val) #check if value is already mapped to an ID
-        if not existing_mappings.is_empty():
-            matched.add(val)
-            continue
-            
-        match, score = find_best_match(val, id_names) #find best matching ID for this value
+    # Collect existing matches
+    existing_matches = {}
+    for col in id_names:
+        col_list = mapping_df.filter(pl.col(id_col) == col)["col"].to_list()
+        existing_matches[col] = set(col_list)
+        matched.update(col_list)
+    
+    # For each unmatched value, find its best ID match
+    unmatched_values = value_set - matched
+    
+    for value in unmatched_values:
+        best_id = None
+        best_score = 0
         
-        if min_val < score < max_val and check1:
-            print(f"potential match:\nValue: {val}\nID: {match}\nScore: {score}\n")
-            
-        if score > max_val:
-            new_rows.append({id_col: match, "col": val})
-            matched.add(val)
+        for col in id_names:
+            # Skip if this value already matches this ID
+            if value in existing_matches[col]:
+                continue
+                
+            match, score = find_best_match(col, [value])
+            if score > best_score and score > max_val:
+                best_score = score
+                best_id = col
+        
+        if best_id:
+            new_rows.append({id_col: best_id, "col": value})
+            matched.add(value)
     
     return new_rows, matched
-
 
 def create_headers_mapping(directory, mapping_file, check1 = False, check2 = False):
 
     schema = {"row": pl.String}
-    hospital_map = pl.read_csv(mapping_file, has_header=True, encoding="utf8", schema_overrides=schema)
+    hospital_map = pl.read_csv(mapping_file, has_header=True)
 
     id_names = hospital_map["id"].unique().to_list()
 
     new_rows = []
+
     for file in os.listdir(directory): #loops through directory of files
-        if not file.lower().endswith('.csv'):
-            continue  # Skip non-CSV files
+        name = file.lower()
+        if not (name.endswith('.csv') or name.endswith('.parquet')):  # Skip non-CSV files or parquet files
+            continue
 
         full_path = os.path.join(directory, file)
 
         header_idx, _ = find_header_row(full_path, id_names) #finds header index
 
-        headers = pl.read_csv(full_path, skip_rows = header_idx, has_header=True, n_rows=0,encoding="utf8",
+        if file.lower().endswith('.csv'):
+            headers = pl.read_csv(full_path, skip_rows = header_idx, has_header=True, n_rows=0,encoding="latin1",
                               truncate_ragged_lines=True,infer_schema_length=0, quote_char=None).columns #list of column headers
+        else:
+            headers = pl.read_parquet(full_path)
         
-        if(len(headers)) >= 40:
+        if(len(headers)) >= 37:
             continue
                 
         headers_set = set(headers)
 
-        row_series = hospital_map.select(0).to_series().to_list()
         row_value = str(header_idx + 1)
         if row_value not in hospital_map.filter(pl.col("id") == "row").select("col").to_series().to_list():
             new_rows.append({"id": "row", "col": row_value})
 
 
-        matches, headers_matched = get_best_matches(id_names[1:], hospital_map, headers, "id", 0.13, 0.5, check1)
+        matches, headers_matched = get_best_matches(id_names[1:], hospital_map, headers, "id", 0.5, check1)
         new_rows.extend(matches)
                 
         to_be_matched = headers_set.difference(headers_matched)
@@ -220,14 +241,14 @@ def create_headers_mapping(directory, mapping_file, check1 = False, check2 = Fal
         new_df = pl.DataFrame(new_rows)
         hospital_map = pl.concat([hospital_map, new_df], how="vertical").unique(subset=['col'], keep="first")
 
-    #hospital_map.write_csv(mapping_file)
+    hospital_map.write_csv(mapping_file)
     print("mapping complete!") 
     return hospital_map 
 
 
 def create_insurance_mapping(directory, insurance_mapping_file, type_check, check1 = False, check2 = False):
 
-    insurance_map = pl.read_csv(insurance_mapping_file, has_header = True, encoding = "utf8", infer_schema_length=0).cast(pl.String)
+    insurance_map = pl.read_csv(insurance_mapping_file, has_header = True, encoding = "latin1", infer_schema_length=0).cast(pl.String)
     
     id_names = insurance_map["id"].unique().to_list()
     
@@ -245,8 +266,10 @@ def create_insurance_mapping(directory, insurance_mapping_file, type_check, chec
         insurance_list = standard_file.select(type_check).unique().to_series().to_list()
         insurance_set = set(insurance_list)
 
-        matches, matched_set = get_best_matches(id_names, insurance_map, insurance_list, 
-                id_col="id", min_val=0.0, max_val=0.24, check1=check1)
+        matches, matched_set = get_best_matches(
+            id_names, insurance_map, insurance_list,
+            id_col="id", max_val=0.40, check1=check1
+        )
 
         new_rows.extend(matches)
 
@@ -256,15 +279,45 @@ def create_insurance_mapping(directory, insurance_mapping_file, type_check, chec
             print(f"CHECK COLUMNS NOT MATCHED IN: {file}")
             print(f"header columns:\n{to_be_matched}\n")
 
-        temp_flag = 1
-
     if new_rows:
         new_df = pl.DataFrame(new_rows)
         insurance_map = pl.concat([insurance_map, new_df], how="vertical").unique(subset=['col'], keep="first")
 
-    #insurance_map.write_csv(insurance_mapping_file)
+    insurance_map.write_csv(insurance_mapping_file)
 
     return insurance_map
+
+def get_insurance_cols(mapping_file, hospital_file, field):
+    insur_map = pl.read_csv(mapping_file, has_header = True)
+
+    original_insur_ids = hospital_file.select(field).unique().to_series().to_list()
+    insur_ids = insur_map.filter(pl.col("col").is_in(original_insur_ids))
+
+    old = insur_ids.select("col").to_series().to_list()
+    new = insur_ids.select("id").to_series().to_list()
+
+    missing = missing = set(original_insur_ids) - set(old)
+    if missing:
+        print(f"ERROR: Missing Mapping Entries, please re-run insurance mapping code for field: {field}")
+        return None
+
+    return [old, new]
+
+def standardize_insurance_names(payer_mapping, plan_mapping, standard_file):
+    payer_ids = get_insurance_cols(payer_mapping, standard_file, "Payer Name")
+
+    if standard_file["Plan Name"].is_null().all():
+        plan_ids = get_insurance_cols(plan_mapping, standard_file, "Payer Name")
+    else:
+        plan_ids = get_insurance_cols(plan_mapping, standard_file, "Plan Name")
+    
+    if payer_ids == None or plan_ids == None:
+        return
+
+    standard_file = standard_file.with_columns(pl.col("Payer Name").replace(payer_ids[0], payer_ids[1]).alias("Payer Name"))
+    standard_file = standard_file.with_columns(pl.col("Plan Name").replace(plan_ids[0], plan_ids[1]).alias("Plan Name"))
+
+    return standard_file
 
 """
 standardizes files based on a given mapping_file which includes all potential schemas the file may display
@@ -276,7 +329,8 @@ returns df [dataframe] of the standardized version of the file
 """
 def standardize_file(file, mapping_file, ordered_ids):
 
-    hospital_map = pl.read_csv(mapping_file, has_header = True, encoding = "utf8", infer_schema_length=0).cast(pl.String)
+    hospital_map = pl.read_csv(mapping_file, has_header = True, encoding = "latin1", infer_schema_length=0).cast(pl.String)
+
     hospital_map = hospital_map.filter(pl.col("id") != "row")
 
     header_idx = find_header_row(file, ordered_ids)[0] #finds hospital header row
@@ -311,6 +365,7 @@ def standardize_file(file, mapping_file, ordered_ids):
         if c is not None:
             hospital_file = hospital_file.with_columns(pl.lit(None, dtype = pl.String).alias(c))
 
+
     final_order = ["hospital name"] + ordered_ids
 
     hospital_file = hospital_file.select(final_order)
@@ -331,6 +386,7 @@ def join_files(directory, mapping_file):
     return pl.concat(dfs, how="diagonal")
 
 if __name__ == "__main__":
+
     #df = join_files("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder", mapping_file)
     #df.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/joined.csv")
     #print(df)
@@ -340,8 +396,15 @@ if __name__ == "__main__":
     #lst = [val.lower() for val in lst]
     #print(lst)
 
-    test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
-    df = create_insurance_mapping(test_dir, plan_mapping_file, "Plan Name", False, True)
-    #df = create_headers_mapping(test_dir, mapping_file, False, True)
-
+    #test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
+    #df = create_insurance_mapping(test_dir, payer_mapping_file, "Payer Name", True, True)
+    df = create_headers_mapping(dir, mapping_file, False, True)
+    
     print(df)
+
+    #f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/223682760_riveredge_standardcharges.csv"
+
+    #df = standardize_file(f, mapping_file, ordered_ids)
+    #print(df)
+    #df = standardize_insurance_names(payer_mapping_file, df)
+    #print(df["Payer Name"])
