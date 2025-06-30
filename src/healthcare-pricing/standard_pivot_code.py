@@ -147,9 +147,10 @@ def process_file(file_path, output_dir):
         aggregate_function = 'first').lazy()
     
 
+    # splitting insurance_name to payer and plan name
     df_wide = df_wide.with_columns(
-        pl.col("insurance_name").str.split("|").list.get(0).alias("payer name"),
-        pl.col("insurance_name").str.split("|").list.get(1).alias("plan name")
+    pl.col("insurance_name").str.split("|").list.get(0).alias("payer name"),
+    pl.col("insurance_name").str.split("|").list.get(1).alias("plan name")
     )
   
 
