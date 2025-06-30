@@ -5,8 +5,7 @@ import polars as pl
 #                                 quote_char=None)
 
 
-df_long = pl.read_parquet('/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Pivoted_2706/362169179_Palos%20Community%20Hospital%20(PCH)_standardcharges_processed.parquet')
-
+df_long = pl.read_parquet('/Users/sarahhussain/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Pivoted_3006/366000085_Thorek-Memorial-Hospital_standardcharges_processed.parquet')
 df_long = df_long.with_columns(
     pl.col("insurance_name").str.split("|").list.get(0).alias("payer name"),
     pl.col("insurance_name").str.split("|").list.get(1).alias("plan name")
@@ -14,4 +13,9 @@ df_long = df_long.with_columns(
 
 
 
-print(df_long[['insurance_name', 'payer name', 'plan name']])
+#print(df_long[['insurance_name', 'payer name', 'plan name']])
+
+lst  = list(df_long['insurance_name'].unique())
+
+for i in lst:
+    print(i)
