@@ -389,14 +389,9 @@ if __name__ == "__main__":
     #lst = [val.lower() for val in lst]
     #print(lst)
 
-    test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
-<<<<<<< HEAD
-    df = create_insurance_mapping(test_dir, payer_mapping_file, "Payer Name", False, True)
-    #df = create_headers_mapping(dir, mapping_file, False, True)
-=======
+    #test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
     #df = create_insurance_mapping(dir, payer_mapping_file, "Payer Name", False, True)
-    df = create_headers_mapping(dir, mapping_file, False, True)
->>>>>>> Kalysa
+    #df = create_headers_mapping(dir, mapping_file, False, True)
     
     #print(df)
 
@@ -406,6 +401,7 @@ if __name__ == "__main__":
     #print(df)
     #df = standardize_insurance_names(payer_mapping_file, df)
     #print(df["Payer Name"])
+    # 
 
-
+    
     create_insurance_mapping(dir, plan_mapping_file,type_check = "Plan Name", check2=True)
