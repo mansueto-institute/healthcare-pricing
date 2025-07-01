@@ -4,6 +4,7 @@ import re
 from difflib import SequenceMatcher
 import warnings
 from dotenv import load_dotenv
+import shutil
 
 
 warnings.filterwarnings("ignore", category=UserWarning) #this removes print warnings for uneven csv files
@@ -176,6 +177,22 @@ def get_best_matches(id_names, mapping_df, value_list, max_val, check1=False):
 
     return new_rows, unmatched
 
+def clean_quote_chars(file):
+    shutil.copyfile(file, file+"copy")
+    with open(file, "r") as f:
+        lines = f.readlines()
+        new_lines = []
+        for line in lines:
+            if (len(re.findall('"', line)) % 2) == 1:
+                if len(re.findall('"', line)) == 1:
+                    line = line.replace('"', "'")
+                else:
+                    print("problem")
+            new_lines.append(line)
+
+    with open(file, "w") as f:
+        f.writelines(new_lines)
+
 def create_headers_mapping(directory, mapping_file, check1 = False, check2 = False):
     hospital_map = pl.read_csv(mapping_file, has_header=True).unique()
 
@@ -214,9 +231,9 @@ def create_headers_mapping(directory, mapping_file, check1 = False, check2 = Fal
                 
         to_be_matched = headers_set.difference(headers_matched)
 
-        #if check2 and to_be_matched:
-            #print(f"CHECK COLUMNS NOT MATCHED IN: {file}")
-            #print(f"header columns:\n{to_be_matched}\n")
+        if check2 and to_be_matched:
+            print(f"CHECK COLUMNS NOT MATCHED IN: {file}")
+            print(f"header columns:\n{to_be_matched}\n")
         
         files_processed += 1
 
@@ -355,8 +372,6 @@ def standardize_file(file, mapping_file, ordered_ids):
     hospital_file = hospital_file.rename(current_mapping) #rename takes in a key [old col], value [new col] pair and renames columns
     
     missing_ids = set(ordered_ids) - visited
-
-    print(f"visited_ids: {visited} \n \n missing_ids: {missing_ids} \n")
     
     for c in missing_ids:
         if c is not None:
@@ -372,6 +387,7 @@ def standardize_file(file, mapping_file, ordered_ids):
 def join_files(directory, mapping_file):
     dfs = []
     for file in os.listdir(directory):
+        print(file)
         if file.endswith(".csv") or file.endswith(".parquet"):
 
             full_path = os.path.join(directory, file)
@@ -402,7 +418,7 @@ if __name__ == "__main__":
 
     f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/resurrection_payer_charges_full.csv"
 
-    df = standardize_file(f, mapping_file, ordered_ids)
-    print(df["code|2|type"])
+    df = join_files(dir, mapping_file)
+    df.write_parquet("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/standardized health transparency data")
     #df = standardize_insurance_names(payer_mapping_file, df)
     #print(df["Payer Name"])
