@@ -12,6 +12,7 @@ warnings.filterwarnings("ignore", category=UserWarning) #this removes print warn
 load_dotenv()
 mapping_file = os.getenv("COL_MAPPING_FILE")
 payer_mapping_file = os.getenv("PAYER_MAPPING_FILE")
+plan_mapping_file = os.getenv("PLAN_MAPPING_FILE")
 dir = os.getenv("DIR")
 
 ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" , 
@@ -398,9 +399,9 @@ if __name__ == "__main__":
 
     #test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
     #df = create_insurance_mapping(test_dir, payer_mapping_file, "Payer Name", True, True)
-    df = create_headers_mapping(dir, mapping_file, False, True)
+    #df = create_headers_mapping(dir, mapping_file, False, True)
     
-    print(df)
+    #print(df)
 
     #f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/223682760_riveredge_standardcharges.csv"
 
@@ -408,3 +409,6 @@ if __name__ == "__main__":
     #print(df)
     #df = standardize_insurance_names(payer_mapping_file, df)
     #print(df["Payer Name"])
+
+
+    create_insurance_mapping(dir, plan_mapping_file,type_check = "Plan Name", check2=True)
