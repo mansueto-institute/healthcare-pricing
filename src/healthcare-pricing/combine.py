@@ -389,8 +389,13 @@ if __name__ == "__main__":
     #print(lst)
 
     test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
+<<<<<<< HEAD
     df = create_insurance_mapping(test_dir, payer_mapping_file, "Payer Name", False, True)
     #df = create_headers_mapping(dir, mapping_file, False, True)
+=======
+    #df = create_insurance_mapping(dir, payer_mapping_file, "Payer Name", False, True)
+    df = create_headers_mapping(dir, mapping_file, False, True)
+>>>>>>> Kalysa
     
     print(df)
 
