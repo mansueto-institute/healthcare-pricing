@@ -442,7 +442,7 @@ if __name__ == "__main__":
 
     test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
     #df = create_insurance_mapping(dir, payer_mapping_file, "Payer Name", False, True)
-    df = create_headers_mapping(test_dir, mapping_file, False, False)
+    df = create_headers_mapping(dir, mapping_file, False, True)
     
     print(df)
 
