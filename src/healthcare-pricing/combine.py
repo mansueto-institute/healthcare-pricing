@@ -242,7 +242,7 @@ def create_headers_mapping(directory, mapping_file, check1 = False, check2 = Fal
         new_df = pl.DataFrame(new_rows)
         hospital_map = pl.concat([hospital_map, new_df], how="vertical").unique(subset=['col'], keep="first")
 
-    hospital_map.write_csv(mapping_file)
+    #hospital_map.write_csv(mapping_file)
     print("mapping complete!") 
     print(f"files processed: {files_processed}")
     return hospital_map 
@@ -411,14 +411,14 @@ if __name__ == "__main__":
     #print(lst)
 
     #test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
-    #df = create_headers_mapping(dir, mapping_file, False, True)
+    df = create_headers_mapping(dir, mapping_file, False, True)
     #df = create_headers_mapping(dir, mapping_file, False, True)
     
     #print(df)
 
     f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/resurrection_payer_charges_full.csv"
 
-    df = join_files(dir, mapping_file)
-    df.write_parquet("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/standardized health transparency data")
+    #df = join_files(dir, mapping_file)
+    #df.write_parquet("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/standardized health transparency data")
     #df = standardize_insurance_names(payer_mapping_file, df)
     #print(df["Payer Name"])
