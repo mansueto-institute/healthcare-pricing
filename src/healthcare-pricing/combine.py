@@ -22,7 +22,7 @@ ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" ,
                      "Additional Payer Notes", "Additional Generic Notes"
 ]
 
-f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/611899386_resilience-healthcare-west-suburban-medical-center-llc_standardcharges.csv"
+# f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/611899386_resilience-healthcare-west-suburban-medical-center-llc_standardcharges.csv"
 
 """
 cleans and seperates a string into a list of words using regular expression for standardization
@@ -316,7 +316,9 @@ def standardize_file(file, mapping_file, ordered_ids):
     header_idx = find_header_row(file, ordered_ids)[0]  # finds hospital header row
 
     if file.endswith(".parquet"):
+        print(pl.scan_parquet(file).collect_schema())  # prints schema of parquet file
         hospital_file = pl.read_parquet(file)
+        print(hospital_file.columns)
     else:
         try:
             hospital_file = pl.read_csv(
@@ -331,13 +333,15 @@ def standardize_file(file, mapping_file, ordered_ids):
     hospital_file = hospital_file.with_columns(pl.lit(str(file).split("/")[-1].replace(".csv", "")).alias("hospital name"))
 
     # if code exists, fill in code_type for missing code_types
+    print(hospital_file.columns)
 
     visited = set()
     current_mapping = {}  # key, val pairs of old column name to new column name
     bad_cols = []
     for c in hospital_file.columns:
+        print(f"checking column: {c}")
         new_col = hospital_map.filter(pl.col("col") == c).select("id")  # gets entire column that maps to that id
-
+        print(f"new_col: {new_col}")
         if not new_col.is_empty():
             col_val = new_col.item(0, 0)
 
@@ -355,6 +359,9 @@ def standardize_file(file, mapping_file, ordered_ids):
 
         else:
             bad_cols.append(c)
+    
+    print(f"{file=}")
+    print(current_mapping)
 
     bad_cols.remove("hospital name")
     if bad_cols != []:
@@ -379,13 +386,14 @@ def standardize_file(file, mapping_file, ordered_ids):
 def join_files(directory, mapping_file):
     dfs = []
     for file in os.listdir(directory):
-        if file.endswith(".csv") or file.endswith(".parquet"):
+        if (file.endswith(".csv") or file.endswith(".parquet")) and ("archive" not in file):
 
-            full_path = os.path.join(directory, file)
+            if "370960170" in file:
+                full_path = os.path.join(directory, file)
 
-            df = standardize_file(full_path, mapping_file, ordered_ids)
+                df = standardize_file(full_path, mapping_file, ordered_ids)
 
-            dfs.append(df)
+                dfs.append(df)
     
     return pl.concat(dfs, how="diagonal")
 
@@ -396,10 +404,9 @@ if __name__ == "__main__":
     #print(df2["Payer Name"])
 
     #new_payer_map = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/Payer Mapping 2.0"
-    df = create_insurance_mapping(dir, payer_mapping_file, "Payer Name", False, True)
-    print(df)
-
-    #df = join_files(dir, mapping_file)
-    #df.write_parquet("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/standardized health transparency data")
+    # df = create_insurance_mapping(dir, payer_mapping_file, "Payer Name", False, True)
+    # print(df)
+    df = join_files(dir, mapping_file)
+    df.write_parquet("healthcare_chicago_standardized.parquet")
 
 
