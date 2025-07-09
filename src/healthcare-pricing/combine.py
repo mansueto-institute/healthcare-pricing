@@ -238,7 +238,7 @@ def create_headers_mapping(directory, mapping_file, check1 = False, check2 = Fal
 
 def create_insurance_mapping(directory, insurance_mapping_file, type_check, check1 = False, check2 = False):
 
-    insurance_map = pl.read_csv(insurance_mapping_file, has_header = True, encoding = "latin1", infer_schema_length=0).unique()
+    insurance_map = pl.read_csv(insurance_mapping_file).unique()
     
     id_names = insurance_map["id"].unique().to_list()
     
