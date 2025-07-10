@@ -6,12 +6,12 @@ import warnings
 from dotenv import load_dotenv
 import shutil
 
-
 warnings.filterwarnings("ignore", category=UserWarning) #this removes print warnings for uneven csv files
 
 load_dotenv()
 mapping_file = os.getenv("COL_MAPPING_FILE")
 payer_mapping_file = os.getenv("PAYER_MAPPING_FILE")
+plan_mapping_file = os.getenv("PLAN_MAPPING_FILE")
 dir = os.getenv("DIR")
 
 ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" , 
@@ -44,7 +44,6 @@ def clean(word, make_stems = True):
         stems = [t[:3] for t in cleaned if len(t) >= 4]
 
     return stems + cleaned
-
 
 
 """
@@ -116,7 +115,6 @@ def find_best_match(word, headers, match_header = False):
 
     return [best_match, max_score]
 
-
 """
 uses a file path to scan the first five rows of a file and detect the
 row which the header starts at
@@ -172,6 +170,11 @@ def get_best_matches(id_names, mapping_df, value_list, max_val, check1=False):
 
     return new_rows, unmatched
 
+"""
+takes in a file and returns a cleaned version of it by removing quote characters
+
+file [str]: file path of file that needs to be cleaned
+"""
 def clean_quote_chars(file):
     shutil.copyfile(file, file+"copy")
     with open(file, "r") as f:
@@ -188,7 +191,18 @@ def clean_quote_chars(file):
     with open(file, "w") as f:
         f.writelines(new_lines)
 
+"""
+creates a mapping of different header variations in a hopsital price transparency file
+
+directory [str]: path to a directory of hospital price transparency files
+mapping_file [str]: path to a mapping file that has the headers ['id','col]
+check1 [bool]: if true outputs a list of potential matches (low score) for unmatched headers
+check2 [bool]: if true outputs all the header columns that do not have an exact match in the mapping
+
+return [mapping_file], new mapping of the file
+"""
 def create_headers_mapping(directory, mapping_file, check1 = False, check2 = False):
+
     hospital_map = pl.read_csv(mapping_file, has_header=True).unique()
 
     id_names = hospital_map["id"].unique().to_list()
@@ -198,6 +212,7 @@ def create_headers_mapping(directory, mapping_file, check1 = False, check2 = Fal
 
     files_processed = 0
     for file in os.listdir(directory): #loops through directory of files
+        print(file)
         name = file.lower()
         if not (name.endswith('.csv') or name.endswith('.parquet')):  # Skip non-CSV files or parquet files
             continue
@@ -235,7 +250,17 @@ def create_headers_mapping(directory, mapping_file, check1 = False, check2 = Fal
     print(f"files processed: {files_processed}")
     return hospital_map 
 
+"""
+creates a mapping of different insurance name variations in a hopsital price transparency file
 
+directory [str]: path to a directory of hospital price transparency files
+insurance_mapping_file [str]: path to a mapping file that has the headers ['id','col]
+type_check [str]: the standardized id of interest, i.e "Payer Name" or "Plan Name"
+check1 [bool]: if true outputs a list of potential matches (low score) for unmatched headers
+check2 [bool]: if true outputs all the header columns that do not have an exact match in the mapping
+
+return [insurance_mapping_file], new mapping of the file
+"""
 def create_insurance_mapping(directory, insurance_mapping_file, type_check, check1 = False, check2 = False):
 
     insurance_map = pl.read_csv(insurance_mapping_file).unique()
@@ -270,6 +295,15 @@ def create_insurance_mapping(directory, insurance_mapping_file, type_check, chec
 
     return insurance_map
 
+"""
+Gets the old insurance name variations and maps them to the new, standardized version of those names
+
+mapping_file[str]: path to insurance name variation mapping file
+hospital_file[str]: file to hospital file or master file of interest
+field: the field name of the hospital file that contains insurance names
+
+return [old [list[str]], new [list[str]]] a list of old and new insurance names
+"""
 def get_insurance_cols(mapping_file, hospital_file, field):
     insur_map = pl.read_csv(mapping_file, has_header = True).unique()
 
@@ -280,12 +314,19 @@ def get_insurance_cols(mapping_file, hospital_file, field):
     new = insur_ids.select("id").to_series().to_list()
 
     missing = set(original_insur_ids) - set(old)
+    missing = set(original_insur_ids) - set(old)
     if missing:
         print(f"ERROR: Missing Mapping Entries, please re-run insurance mapping code for field: {field}")
         print(f"Missing entries: {missing}")
 
     return [old, new]
 
+"""
+Standardizes the different insurance name variations across hospital price transparency files
+
+payer_mapping [str]: path to the insurance name mapping
+parquet_file [str]: path to a master standardized hospital transparency sheet
+"""
 def standardize_insurance_names(payer_mapping, parquet_file):
 
     standard_file = pl.read_parquet(parquet_file)
