@@ -2,8 +2,9 @@ import polars as pl
 import os
 from dotenv import load_dotenv
 
-hospital_files =  os.getenv("HOSP_CON")
+#hospital_files =  os.getenv("HOSP_CON")
 
+hospital_files ="/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/healthcare_chicago_standardized_insurance_corrected.parquet"
 # load data
 df_hosp = pl.scan_parquet(hospital_files)
 
@@ -20,7 +21,7 @@ df_clean = df_hosp
 for col in amount_cols: 
     df_clean = df_clean.with_columns(
         pl.when(
-            pl.col(col) == "999999999.00" | p.col(col) == "999999999"
+            pl.col(col) == "999999999"
         )
         .then(None)
         .otherwise(pl.col(col)))
@@ -145,5 +146,5 @@ df_codes = df_codes.with_columns(
 )
 
 
-
-
+output = "/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/healthcare_cleaned_july10.parquet"
+df_codes.sink_parquet(output, compression="gzip")
