@@ -11,6 +11,7 @@ warnings.filterwarnings("ignore", category=UserWarning) #this removes print warn
 load_dotenv()
 mapping_file = os.getenv("COL_MAPPING_FILE")
 payer_mapping_file = os.getenv("PAYER_MAPPING_FILE")
+plan_mapping_file = os.getenv("PLAN_MAPPING_FILE")
 dir = os.getenv("DIR")
 
 ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" , 
@@ -429,16 +430,34 @@ def join_files(directory, mapping_file):
     return pl.concat(dfs, how="diagonal")
 
 if __name__ == "__main__":
-    #new_payer_map = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/Payer Mapping 2.0"
 
-    #df2 = standardize_insurance_names(payer_mapping_file, "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/test_1.parquet")
-    #print(df2["Payer Name"])
+    #df = join_files("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder", mapping_file)
+    #df.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/joined.csv")
+    #print(df)
 
-    #new_payer_map = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/Payer Mapping 2.0"
-    df = create_insurance_mapping(dir, payer_mapping_file, "Payer Name", False, True)
+    #df2 = df["Payer Name"].unique()
+    #lst = df2.to_list()
+    #lst = [val.lower() for val in lst]
+    #print(lst)
+
+    #test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
+    #df = create_headers_mapping(dir, mapping_file, False, True)
+    #df = create_headers_mapping(dir, mapping_file, False, True)
+    
     print(df)
 
-    #df = join_files(dir, mapping_file)
-    #df.write_parquet("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/standardized health transparency data")
+    #f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/223682760_riveredge_standardcharges.csv"
 
+    #df = standardize_file(f, mapping_file, ordered_ids)
+    #print(df)
 
+    f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/resurrection_payer_charges_full.csv"
+
+    df = standardize_file(f, mapping_file, ordered_ids)
+    print(df["code|2|type"])
+    #df = standardize_insurance_names(payer_mapping_file, df)
+    #print(df["Payer Name"])
+    # 
+
+    
+    create_insurance_mapping(dir, plan_mapping_file,type_check = "Plan Name", check2=True)
