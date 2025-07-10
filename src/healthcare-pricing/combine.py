@@ -279,10 +279,10 @@ def get_insurance_cols(mapping_file, hospital_file, field):
     old = insur_ids.select("col").to_series().to_list()
     new = insur_ids.select("id").to_series().to_list()
 
-    missing = missing = set(original_insur_ids) - set(old)
+    missing = set(original_insur_ids) - set(old)
     if missing:
         print(f"ERROR: Missing Mapping Entries, please re-run insurance mapping code for field: {field}")
-        return None
+        print(f"Missing entries: {missing}")
 
     return [old, new]
 
@@ -292,10 +292,10 @@ def standardize_insurance_names(payer_mapping, parquet_file):
 
     payer_ids = get_insurance_cols(payer_mapping, standard_file, "Payer Name")
     
-    if payer_ids == None:
+    if payer_ids is None:
         return
 
-    standard_file = standard_file.with_columns(pl.col("Payer Name").replace(payer_ids[0], payer_ids[1]).alias("Payer Name"))
+    standard_file = standard_file.with_columns(pl.col("Payer Name").str.strip_chars().replace(payer_ids[0], payer_ids[1]).alias("Payer Name"))
 
     return standard_file
 
@@ -316,9 +316,7 @@ def standardize_file(file, mapping_file, ordered_ids):
     header_idx = find_header_row(file, ordered_ids)[0]  # finds hospital header row
 
     if file.endswith(".parquet"):
-        print(pl.scan_parquet(file).collect_schema())  # prints schema of parquet file
         hospital_file = pl.read_parquet(file)
-        print(hospital_file.columns)
     else:
         try:
             hospital_file = pl.read_csv(
@@ -333,15 +331,12 @@ def standardize_file(file, mapping_file, ordered_ids):
     hospital_file = hospital_file.with_columns(pl.lit(str(file).split("/")[-1].replace(".csv", "")).alias("hospital name"))
 
     # if code exists, fill in code_type for missing code_types
-    print(hospital_file.columns)
 
     visited = set()
     current_mapping = {}  # key, val pairs of old column name to new column name
     bad_cols = []
     for c in hospital_file.columns:
-        print(f"checking column: {c}")
         new_col = hospital_map.filter(pl.col("col") == c).select("id")  # gets entire column that maps to that id
-        print(f"new_col: {new_col}")
         if not new_col.is_empty():
             col_val = new_col.item(0, 0)
 
@@ -359,9 +354,6 @@ def standardize_file(file, mapping_file, ordered_ids):
 
         else:
             bad_cols.append(c)
-    
-    print(f"{file=}")
-    print(current_mapping)
 
     bad_cols.remove("hospital name")
     if bad_cols != []:
@@ -387,26 +379,25 @@ def join_files(directory, mapping_file):
     dfs = []
     for file in os.listdir(directory):
         if (file.endswith(".csv") or file.endswith(".parquet")) and ("archive" not in file):
+            full_path = os.path.join(directory, file)
 
-            if "370960170" in file:
-                full_path = os.path.join(directory, file)
+            df = standardize_file(full_path, mapping_file, ordered_ids)
 
-                df = standardize_file(full_path, mapping_file, ordered_ids)
-
-                dfs.append(df)
+            dfs.append(df)
     
     return pl.concat(dfs, how="diagonal")
 
 if __name__ == "__main__":
     #new_payer_map = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/Payer Mapping 2.0"
 
-    #df2 = standardize_insurance_names(payer_mapping_file, "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/test_1.parquet")
+    df2 = standardize_insurance_names(payer_mapping_file, "healthcare_chicago_standardized.parquet")
+    df2.write_parquet("healthcare_chicago_standardized_insurance_corrected.parquet")
     #print(df2["Payer Name"])
 
     #new_payer_map = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/Payer Mapping 2.0"
     # df = create_insurance_mapping(dir, payer_mapping_file, "Payer Name", False, True)
     # print(df)
-    df = join_files(dir, mapping_file)
-    df.write_parquet("healthcare_chicago_standardized.parquet")
+    # df = join_files(dir, mapping_file)
+    # df.write_parquet("healthcare_chicago_standardized.parquet")
 
 
