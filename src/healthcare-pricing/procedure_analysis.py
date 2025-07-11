@@ -6,7 +6,17 @@ load_dotenv()
 master_file = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/healthcare_cleaned_july10.parquet"
 df = pl.scan_parquet(master_file)
 
+"""
+takes in a master hospital file and cleans adds two new price columns. 
+Final Rate_estimated writes in the estimated amount first if the negotiated 
+dollar does not exist for that row, otherwise it calculates the price based on negotiated percent. 
+Final Rate_percent instead calculates the price based on negotiated percent first, 
+then takes estimated amount if that doesn't exist
 
+dataframe [LazyDataFrame]: Master Data File
+
+returns final_prices [DataFrame]
+"""
 def clean_file(dataframe):
 
     final_prices = dataframe.with_columns(
@@ -43,10 +53,15 @@ def clean_file(dataframe):
 
     return final_prices
 
-print(clean_file(df))
+"""
+Takes in a masterlist of hospital price transparency data, a medical billing code, 
+and the code column where the code exists and counts the occurances of 
+different methodologies for that code
 
-#cpt = [["44970"], ["59510"], ["27130"], ["27447"], ["43235"], ["93306"], ["92920"], ["63047"], ["90935"], ["45378"]]
-
+dataframe [LazyDataFrame]: Master List
+code [list[str]]: Medical Billing Code (can be a list for grouping codes)
+code_col_name [str]: Name of column the code exists in
+"""
 def code_occurance_lst(dataframe, code, code_col_name):
 
     temp_df = dataframe.select(
@@ -72,10 +87,15 @@ def code_occurance_lst(dataframe, code, code_col_name):
 
     return pl.concat([methods,total_occur], how="vertical_relaxed")
 
+"""
+Creates a table of the average cost for a procedure at a given hospital based on Payer Name (Insurance)
 
-print(code_occurance_lst(df, ["233", "234"], "apr_drg_code"))
+dataframe [LazyDataFrame]: Master List
+col_name [str]: Name of column where the code of interest exists
+code [str]: Medical billing code of interest
 
-
+returns table [Dataframe], a table of average insurance prices across hospitals 
+"""
 def create_hospital_insurance_table(dataframe, col_name, code):
 
     code_cols = dataframe.filter(
@@ -126,5 +146,3 @@ for code in code_lst:
 code_insurance_data = pl.concat(tables, how = "horizontal")
 code_insurance_data.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/code_analysis/10_codes.csv")
 """
-
-#print(df.select("Insurance|Methodology").collect().to_series().unique().to_list())
