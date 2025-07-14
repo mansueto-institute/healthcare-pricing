@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 import os
 
 load_dotenv()
-master_file = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/healthcare_cleaned_july10.parquet"
+master_file = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/healthcare_cleaned_prices.parquet"
 df = pl.scan_parquet(master_file)
 
 """
@@ -96,14 +96,11 @@ code [str]: Medical billing code of interest
 
 returns table [Dataframe], a table of average insurance prices across hospitals 
 """
-def create_hospital_insurance_table(dataframe, col_name, code):
+def create_hospital_insurance_table(dataframe, col_name, code, price_col_name):
 
     code_cols = dataframe.filter(
-        pl.col(col_name) == code
-    ).with_columns(
-        pl.when(pl.col("Insurance|Negotiated Dollar_clean") is None | pl.col("Insurance|Negotiated Dollar_clean") == "")
-        .then(pl.col("Estimated Amount|Insurance"))
-        .otherwise(pl.col("Insurance|Negotiated Dollar_clean"))    
+        pl.col(col_name) == code,
+        pl.col(price_col_name) < 9_999_999
     ).collect()
     
     hospital_names = code_cols.select("hospital name").unique().to_series().to_list()
@@ -114,11 +111,11 @@ def create_hospital_insurance_table(dataframe, col_name, code):
 
         hospital_code_cols = code_cols.filter(pl.col("hospital name") == hospital)
 
-        UHC_price_lst = hospital_code_cols.filter(pl.col("Payer Name") == "UnitedHealthCare (UHC)").select("Insurance|Negotiated Dollar_clean").to_series().drop_nulls()
-        Aetna_price_lst = hospital_code_cols.filter(pl.col("Payer Name") == "Aetna").select("Insurance|Negotiated Dollar_clean").to_series().drop_nulls()
-        BCBS_price_lst = hospital_code_cols.filter(pl.col("Payer Name") == "Blue Cross Blue Shield (BCBS)").select("Insurance|Negotiated Dollar_clean").drop_nulls().to_series()
-        Cigna_price_lst = hospital_code_cols.filter(pl.col("Payer Name") == "Cigna").select("Insurance|Negotiated Dollar_clean").drop_nulls().to_series()
-        Humana_price_lst = hospital_code_cols.filter(pl.col("Payer Name") == "Humana").select("Insurance|Negotiated Dollar_clean").drop_nulls().to_series()
+        UHC_price_lst = hospital_code_cols.filter(pl.col("Payer Name") == "UnitedHealthCare (UHC)").select(price_col_name).to_series().drop_nulls()
+        Aetna_price_lst = hospital_code_cols.filter(pl.col("Payer Name") == "Aetna").select(price_col_name).to_series().drop_nulls()
+        BCBS_price_lst = hospital_code_cols.filter(pl.col("Payer Name") == "Blue Cross Blue Shield (BCBS)").select(price_col_name).drop_nulls().to_series()
+        Cigna_price_lst = hospital_code_cols.filter(pl.col("Payer Name") == "Cigna").select(price_col_name).drop_nulls().to_series()
+        Humana_price_lst = hospital_code_cols.filter(pl.col("Payer Name") == "Humana").select(price_col_name).drop_nulls().to_series()
 
 
         if UHC_price_lst.is_null().all() and Aetna_price_lst.is_null().all() and BCBS_price_lst.is_null().all() and Cigna_price_lst.is_null().all() and Humana_price_lst.is_null().all():
@@ -126,23 +123,26 @@ def create_hospital_insurance_table(dataframe, col_name, code):
 
         single_row = {
         f"hospital name_{code}": hospital,
-        f"UHC Average Price_{code}": UHC_price_lst.mean(),
-        f"Aetna Average Price_{code}": Aetna_price_lst.mean(),
-        f"BCBS Average Price_{code}": BCBS_price_lst.mean(),
-        f"Cigna Average Price_{code}": Cigna_price_lst.mean(),
-        f"Humana Average Price_{code}": Humana_price_lst.mean() 
+        f"UHC Median Price_{code}": UHC_price_lst.median(),
+        f"Aetna Median Price_{code}": Aetna_price_lst.median(),
+        f"BCBS Median Price_{code}": BCBS_price_lst.median(),
+        f"Cigna Median Price_{code}": Cigna_price_lst.median(),
+        f"Humana Median Price_{code}": Humana_price_lst.median() 
         }
 
         table.append(single_row)
 
     return pl.DataFrame(table)
 
-"""
-code_lst = ["44970", "59510", "27130", "27447", "43235", "93306", "92920", "63047", "90935", "45378"]
+
+#code_lst = ["44970", "59510", "27130", "27447", "43235", "93306", "92920", "63047", "90935", "45378"]
+code_lst = ["73130"]
 tables = []
 for code in code_lst:
-    temp_df = create_hospital_insurance_table(df, "cpt_code", code)
+    temp_df = create_hospital_insurance_table(df, "cpt_code", code, "Final Rate_percent")
     tables.append(temp_df)
 code_insurance_data = pl.concat(tables, how = "horizontal")
-code_insurance_data.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/code_analysis/10_codes.csv")
-"""
+code_insurance_data.write_csv("/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/code analysis/x-ray cpt codes.csv")
+
+print(code_insurance_data)
+
