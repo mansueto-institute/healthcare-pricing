@@ -5,6 +5,7 @@ description = "Healthcare Price Transparency"
 readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
+    "altair>=5.5.0",
     "dotenv>=0.9.9",
     "polars>=1.31.0",
     "python-dotenv>=1.1.1",
