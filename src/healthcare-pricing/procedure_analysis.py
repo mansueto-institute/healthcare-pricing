@@ -116,6 +116,8 @@ Creates a table of the average cost for a procedure at a given hospital based on
 dataframe [LazyDataFrame]: Master List
 col_name [str]: Name of column where the code of interest exists
 code [str]: Medical billing code of interest
+price_col_name[str]: Name of column where negotiated dollar prices exist
+hospital_names [list[str]]: list of strings for hospitals of interest (must be exact matches)
 
 returns table [Dataframe], a table of average insurance prices across hospitals 
 """
@@ -139,8 +141,6 @@ def create_hospital_insurance_table(dataframe, col_name, code, price_col_name, h
 
     return new, median_all
 
-hospital_names = df.select("hospital name 2.0").unique().collect().to_series().to_list() #unique hospital names
-print(create_hospital_insurance_table(df, "cpt_code", ["44970"], "Final Rate_estimated", hospital_names))
 
 """
 code_lst = ["44970", "59510", "27130", "27447", "43235", "93306", "92920", "63047", "90935", "45378"]
@@ -163,6 +163,7 @@ def visualize(file):
     data = data.fill_null(0) #replaces null vals with 0
 
     temp_df = data.unpivot(index = ["hospital name"], on = ["UHC Median Price", "Aetna Median Price", "Cigna Median Price", "BCBS Median Price", "Humana Median Price"], variable_name="Payer", value_name="Price")
+
 
     chart = (
         alt.Chart(temp_df)
@@ -189,6 +190,8 @@ def visualize(file):
     chart.save(out)
     path = os.path.abspath(out)
     webbrowser.open("file://" + path)
+
+
 
 def filter_tq_data():
     city_lst = [
@@ -239,6 +242,19 @@ def filter_tq_data():
     tq_chicagoland = tq_df.filter(pl.col("provider_city").is_in(city_lst)) #filters for chicagoland areas (~40 cities)
     return tq_chicagoland
 
+def map_mcrs(strs_to_check):
+    return df.with_columns(
+        pl.when(pl.col("Plan Name").str.contains_any(strs_to_check)) #chekcs if any of the strings are included in plan name
+        .then(
+            pl.col("Payer Name").str.split(" ").list.first() + " Medicare Advantage" #splits payer name and concats Medicare Advantage to it
+        )
+        .otherwise(pl.col("Payer Name"))
+        .alias("Payer Name")
+    )
+
+temp_df = map_mcrs(["MCR", "MEDICARE", "ADVANTAGE"])
+temp_df.sink_parquet("/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals Mastersheet_mcr checked.parquet")
+
 def cross_check_codes(code, code_col, price_col):
     df_cols = df.filter(pl.col(code_col) == code).select(price_col).drop_nulls().collect()
 
@@ -261,5 +277,8 @@ def cross_check_codes(code, code_col, price_col):
     unmatched = tq_cols.join(df_cols, on = "Final Rate_estimated", how = "anti")
 
     return matched, unmatched
+
+#temp_df = df.select("Payer Name", "Plan Name").filter(pl.col("Payer Name").is_in(["UnitedHealthCare (UHC)", "Aetna", "Blue Cross Blue Shield (BCBS)", "Cigna", "Humana"]))
+#temp_df.sink_parquet("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/code_analysis/checking.parquet")
 
 
