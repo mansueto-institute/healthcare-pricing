@@ -3,12 +3,11 @@ from dotenv import load_dotenv
 import os
 import altair as alt
 import numpy as np
-import altair_viewer
 import webbrowser
 
 
 load_dotenv()
-master_file = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/Chicagoland Hospitals Mastersheet.parquet"
+master_file = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/Chicagoland Hospitals Mastersheet_mcr checked.parquet"
 turqouise_data = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/code_analysis/turqouise.py/combined_hospital_rates_W_COLUMNS.parquet"
 tq_df = pl.scan_parquet(turqouise_data)
 df = pl.scan_parquet(master_file)
@@ -63,18 +62,22 @@ def clean_file(dataframe):
 def clean_hospital_names(hospital_names, output_path):
     h_names = pl.scan_csv(hospital_names)  # Use scan_csv instead of read_csv
     
-    df.join(
+    new_df = df.join(
         h_names, 
         left_on="hospital name", 
         right_on="id", 
         how="left"
     ).with_columns(
         pl.coalesce(["col", "hospital name"]).alias("hospital name 2.0")
-    ).drop("col").sink_parquet(output_path, compression="zstd")
+    ).drop("col")
+    
+    new_df.sink_parquet(output_path)
+
+    return new_df
 
 #hospital_names = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/hospital_names.csv"
-#output = "/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals Mastersheet.parquet"
-#clean_hospital_names(hospital_names, output)
+#output = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/code_analysis/test.parquet"
+#df2 = clean_hospital_names(hospital_names, output)
 
 """
 Takes in a masterlist of hospital price transparency data, a medical billing code, 
@@ -121,7 +124,7 @@ hospital_names [list[str]]: list of strings for hospitals of interest (must be e
 
 returns table [Dataframe], a table of average insurance prices across hospitals 
 """
-def create_hospital_insurance_table(dataframe, col_name, code, price_col_name, hospital_names):
+def create_hospital_insurance_table(dataframe, col_name, code, price_col_name, hospital_names, median_of_median = False):
 
     code_cols = (dataframe
         .select(["hospital name 2.0", col_name, "Payer Name", price_col_name])
@@ -129,18 +132,22 @@ def create_hospital_insurance_table(dataframe, col_name, code, price_col_name, h
             pl.col(col_name).is_in(code),
             pl.col(price_col_name) < 9_999_999,
             pl.col("hospital name 2.0").is_in(hospital_names),
-            pl.col("Payer Name").is_in(["UnitedHealthCare (UHC)", "Aetna", "Blue Cross Blue Shield (BCBS)", "Cigna", "Humana"])
+            pl.col("Payer Name").is_in(["UnitedHealthCare (UHC)", "Aetna", "Blue Cross Blue Shield (BCBS)", "Cigna", "Humana", "Medicare"])
         )
     )
 
-    median_all = code_cols.select(price_col_name).drop_nulls().median().collect()[price_col_name][0]
-
     new = code_cols.group_by(["hospital name 2.0", "Payer Name"]).agg(pl.col(price_col_name).drop_nulls().median())
 
-    print(median_all)
+    if median_of_median:
+        median_all = new.select(price_col_name).median().collect()[price_col_name][0]
+    else:
+        median_all = code_cols.select(price_col_name).drop_nulls().median().collect()[price_col_name][0]
 
     return new, median_all
 
+names = df.select("hospital name 2.0").unique().collect().to_series().to_list()
+table = create_hospital_insurance_table(df,"cpt_code", ["27447"],"Final Rate_estimated", names)
+print(table)
 
 """
 code_lst = ["44970", "59510", "27130", "27447", "43235", "93306", "92920", "63047", "90935", "45378"]
@@ -190,7 +197,6 @@ def visualize(file):
     chart.save(out)
     path = os.path.abspath(out)
     webbrowser.open("file://" + path)
-
 
 
 def filter_tq_data():
@@ -252,8 +258,8 @@ def map_mcrs(strs_to_check):
         .alias("Payer Name")
     )
 
-temp_df = map_mcrs(["MCR", "MEDICARE", "ADVANTAGE"])
-temp_df.sink_parquet("/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals Mastersheet_mcr checked.parquet")
+#temp_df = map_mcrs(["MCR", "MEDICARE", "ADVANTAGE"])
+#temp_df.sink_parquet("/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Chicagoland Hospitals Mastersheet_mcr checked.parquet")
 
 def cross_check_codes(code, code_col, price_col):
     df_cols = df.filter(pl.col(code_col) == code).select(price_col).drop_nulls().collect()
@@ -277,8 +283,5 @@ def cross_check_codes(code, code_col, price_col):
     unmatched = tq_cols.join(df_cols, on = "Final Rate_estimated", how = "anti")
 
     return matched, unmatched
-
-#temp_df = df.select("Payer Name", "Plan Name").filter(pl.col("Payer Name").is_in(["UnitedHealthCare (UHC)", "Aetna", "Blue Cross Blue Shield (BCBS)", "Cigna", "Humana"]))
-#temp_df.sink_parquet("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/code_analysis/checking.parquet")
 
 
