@@ -127,7 +127,7 @@ returns table [Dataframe], a table of average insurance prices across hospitals
 def create_hospital_insurance_table(dataframe, col_name, code, price_col_name, hospital_names, median_of_median = False):
 
     code_cols = (dataframe
-        .select(["hospital name 2.0", col_name, "Payer Name", price_col_name])
+        .select(["hospital name 2.0", col_name, "Payer Name", price_col_name, "Standard Charge|Discounted Cash_clean"])
         .filter(
             pl.col(col_name).is_in(code),
             pl.col(price_col_name) < 9_999_999,
@@ -136,18 +136,23 @@ def create_hospital_insurance_table(dataframe, col_name, code, price_col_name, h
         )
     )
 
+    cash = code_cols.group_by(["hospital name 2.0"]).agg(pl.col("Standard Charge|Discounted Cash_clean").drop_nulls().median())
+    cash = cash.drop_nulls().rename({"Standard Charge|Discounted Cash_clean": price_col_name}).with_columns(pl.lit("Discounted Cash").alias("Payer Name"))
+
     new = code_cols.group_by(["hospital name 2.0", "Payer Name"]).agg(pl.col(price_col_name).drop_nulls().median())
+
+    medians_df = pl.concat([new, cash.select(["hospital name 2.0", "Payer Name", price_col_name])])
 
     if median_of_median:
         median_all = new.select(price_col_name).median().collect()[price_col_name][0]
     else:
         median_all = code_cols.select(price_col_name).drop_nulls().median().collect()[price_col_name][0]
 
-    return new, median_all
+    return medians_df, median_all
 
 names = df.select("hospital name 2.0").unique().collect().to_series().to_list()
 table = create_hospital_insurance_table(df,"cpt_code", ["27447"],"Final Rate_estimated", names)
-print(table)
+print(table[0].collect())
 
 """
 code_lst = ["44970", "59510", "27130", "27447", "43235", "93306", "92920", "63047", "90935", "45378"]
