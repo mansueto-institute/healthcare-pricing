@@ -3,157 +3,164 @@ import glob
 import polars as pl
 
 def find_header_row(file_path, max_scan_rows=25):
-    """Finds the header row that contains required columns."""
+    """
+    Find the header row in a CSV by looking for the presence of 'description'.
+    Returns the row index or None if not found within the top `max_scan_rows`.
+    """
     with open(file_path, 'r', encoding='utf-8') as f:
         for i in range(max_scan_rows):
             line = f.readline()
-            # matching based on 'description'
             if "description" in line.lower():
                 return i
     return None
 
-def process_file(file_path, output_dir):
-    header_row = find_header_row(file_path)
 
-    # Checking header is found
+def process_file(file_path, output_dir):
+    """
+    Process a single hospital CSV file:
+    - Detects and loads header row
+    - Identifies ID vs value columns
+    - Unpivots wide insurance fields into long format
+    - Extracts and normalizes insurance name + field info
+    - Pivots back into wide format
+    - Splits insurance name into payer and plan
+    - Outputs to Parquet
+    """
+    
+    header_row = find_header_row(file_path)
     if header_row is None:
         print(f"Header not found in: {file_path}")
         return
 
+    # Try loading the CSV using Latin1 encoding; fall back to no quote char if needed
     try:
-        df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",infer_schema_length=0)
-    
+        df = pl.read_csv(
+            file_path,
+            skip_rows=header_row,
+            has_header=True,
+            encoding="latin1",
+            infer_schema_length=0
+        )
     except pl.exceptions.ComputeError:
-       df = pl.read_csv(file_path, skip_rows = header_row, has_header=True,encoding="latin1",
-                                infer_schema_length=0, 
-                                quote_char=None)
-    
-    # Cleaning column names
+        df = pl.read_csv(
+            file_path,
+            skip_rows=header_row,
+            has_header=True,
+            encoding="latin1",
+            infer_schema_length=0,
+            quote_char=None
+        )
+
+    # Clean column names
     df.columns = [col.strip() for col in df.columns]
 
-
-    #Identify id_vars using common known column parts
-    id_vars = [col for col in df.columns if any(prefix.lower() in col.lower() for prefix in [
-        "CDM","CATEGORY",
-        'description', 'code', 'billing_class', 'setting',
-        'drug_unit_of_measurement', 'drug_type_of_measurement',
-        'modifiers', 'standard_charge | gross', 'standard_charge|discounted_cash',
-        'standard_charge|min', 'standard_charge | max', 'additional_generic_notes'])]
-
-    #these are the variables that will uniquely identify each row
+    # Identify "identifier variables" (columns that uniquely identify a row)
     id_vars = []
     for col in df.columns:
         for prefix in [
-        "CDM","CATEGORY",
-        'description', 'code', 'billing_class', 'setting',
-        'drug_unit_of_measurement', 'drug_type_of_measurement',
-        'modifiers', 'standard_charge|gross', 'standard_charge|discounted_cash',
-        'standard_charge|min', 'standard_charge|max', 'additional_generic_notes']:
+            "CDM", "CATEGORY", "description", "code", "billing_class", "setting",
+            "drug_unit_of_measurement", "drug_type_of_measurement", "modifiers",
+            "standard_charge|gross", "standard_charge|discounted_cash",
+            "standard_charge|min", "standard_charge|max", "additional_generic_notes"
+        ]:
             if prefix.lower() in col.lower().replace(" ", ""):
                 id_vars.append(col)
                 break
+
+    # Also treat any purely numeric column names as identifiers (often code-related)
     for c in df.columns:
         try:
             int(c)
-            id_vars.append(c)  # Add numeric columns as id_vars
+            id_vars.append(c)
         except ValueError:
-            pass 
+            pass
 
-    # the variables that we will melt
+    # The remaining columns are assumed to contain payer/insurance data
     value_vars = [col for col in df.columns if col not in id_vars]
     if not value_vars:
         print(f"No insurance columns found in: {file_path}")
         return
+
+    # Write temporary Parquet and read lazily
     df.write_parquet("tmp.parquet")
     df = pl.scan_parquet("tmp.parquet")
 
+    # --- UNPIVOT: wide → long ---
+    df_long = df.unpivot(
+        index=id_vars,
+        on=value_vars,
+        variable_name="field",
+        value_name="value"
+    ).drop_nulls(subset=["value"])
 
-    # pivot from wide to long
-    df_long = df.unpivot(index = id_vars, on = value_vars, variable_name="field", 
-                         value_name="value").drop_nulls(subset=["value"])
-
-    
-    # tagging whether field has insurance info or not --> useful to us
-#     df_long = df_long.with_columns(
-#     (pl.col("field").str.count_matches(r"\|") > 1).alias("useful_field")
-# )
-    # print(df_long.filter(~pl.col("useful_field")).select("field", "useful_field").unique().head(10).collect())
-
-    
-    #gives us unique field names that are useful
-    unique_fields = (
-    df_long
-    .select("field")
-    .unique().filter(
-        pl.col("field").str.contains(r"\|")
+    # --- DEBUG: View unexpected columns that don’t have a pipe (optional) ---
+    print(
+        df_long
+        .select("field")
+        .unique()
+        .filter(~pl.col("field").str.contains(r"\|"))
+        .collect()
     )
-) 
 
-    print(df_long
-    .select("field")
-    .unique().filter(
-        ~pl.col("field").str.contains(r"\|")
-    ).collect())
+    # --- SPLIT FIELD into components ---
+    # (Handles different formatting depending on presence of keywords like 'estimated' or 'additional')
+    unique_fields = (
+        df_long
+        .select("field")
+        .unique()
+        .filter(pl.col("field").str.contains(r"\|"))
+    )
 
-
-   #spliting fiels on  | to separare it into type of payment, insurance plan and name, and methodology used
     split_fields = unique_fields.with_columns(
-    pl.col("field")
-      .str.split("|")
-      .alias("split_list")
-    ).with_columns(
-            pl.when(
-                (pl.col("field").str.contains("estimated") | pl.col("field").str.contains("additional"))
-            ).then(
-                pl.when(pl.col("field").str.count_matches(r"\|") == 1).then(
-                    pl.col("split_list").list.get(1).alias("insurance_name")
-                ).otherwise(
-                    pl.col("split_list").list.get(1).alias("insurance_name") + 
-                    "|" +
-                    pl.col("split_list").list.get(2).alias("insurance_name")
-            )).otherwise(
-                # no estimated or additional
-                pl.when(pl.col("field").str.count_matches(r"\|") == 2).then(
-                    pl.col("split_list").list.get(1).alias("insurance_name")
-                ).otherwise(
-                    pl.col("split_list").list.get(1).alias("insurance_name") + 
-                    "|" +
-                    pl.col("split_list").list.get(2).alias("insurance_name")
-                )
-            )
-        ).explode("split_list").filter(
-        ~pl.col("insurance_name").str.contains(pl.col("split_list"), literal=True)
-    ).group_by("field").agg(
-        pl.col("insurance_name").first(),
-        pl.col("split_list")
-    ).with_columns(
-        pl.col("split_list")
-        .list.eval(pl.element().str.strip_chars())
-        .list.filter(pl.element() != "")
+        pl.col("field")
+        .str.split("|")
         .alias("split_list")
     ).with_columns(
-        pl.col("split_list").list.join("|"))
-    
-
-
-    df_long = df_long.join(split_fields, on="field")
-    #print(df_long)
-    id_vars.append('insurance_name')
-    # pivot back to wide
-    df_wide = df_long.collect().pivot(
-        values = 'value', 
-        index = id_vars, 
-        on = 'split_list',
-        aggregate_function = 'first').lazy()
-    
-
-    # splitting insurance_name to payer and plan name
-    df_wide = df_wide.with_columns(
-    pl.col("insurance_name").str.split("|").list.get(0).alias("payer name"),
-    pl.col("insurance_name").str.split("|").list.get(1).alias("plan name")
+        pl.when(pl.col("field").str.contains("estimated") | pl.col("field").str.contains("additional"))
+        .then(
+            pl.when(pl.col("field").str.count_matches(r"\|") == 1)
+            .then(pl.col("split_list").list.get(1).alias("insurance_name"))
+            .otherwise(
+                pl.col("split_list").list.get(1) + "|" + pl.col("split_list").list.get(2)
+            )
+        )
+        .otherwise(
+            pl.when(pl.col("field").str.count_matches(r"\|") == 2)
+            .then(pl.col("split_list").list.get(1))
+            .otherwise(
+                pl.col("split_list").list.get(1) + "|" + pl.col("split_list").list.get(2)
+            )
+        )
+    ).explode("split_list").filter(
+        ~pl.col("insurance_name").str.contains(pl.col("split_list"), literal=True)
+    ).group_by("field").agg(
+        pl.col("insurance_name").first(),  # preserve first resolved name
+        pl.col("split_list")
+    ).with_columns(
+        pl.col("split_list").list.eval(pl.element().str.strip_chars()).list.filter(pl.element() != "")
+    ).with_columns(
+        pl.col("split_list").list.join("|")  # re-join into string for final pivoting
     )
-  
 
+    # --- JOIN field metadata back into long data ---
+    df_long = df_long.join(split_fields, on="field")
+    id_vars.append("insurance_name")
+
+    # --- PIVOT back to wide ---
+    df_wide = df_long.collect().pivot(
+        values='value',
+        index=id_vars,
+        on='split_list',
+        aggregate_function='first'
+    ).lazy()
+
+    # --- SPLIT insurance_name into payer and plan ---
+    df_wide = df_wide.with_columns(
+        pl.col("insurance_name").str.split("|").list.get(0).alias("payer name"),
+        pl.col("insurance_name").str.split("|").list.get(1).alias("plan name")
+    )
+
+    # --- EXPORT ---
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
     df_wide.sink_parquet(output_path)
@@ -161,20 +168,11 @@ def process_file(file_path, output_dir):
 
     return df_wide
 
-# def batch_process_directory(input_dir, output_dir):
-#     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
-
-#     os.makedirs(output_dir, exist_ok=True)
-#     output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
-#     df_wide.sink_parquet(output_path)
-#     print(f"✅ Processed: {file_path} → {output_path}")
-
-#     # os.makedirs(output_dir, exist_ok=True)
-#     # output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
-#     # df_wide.write_parquet(output_path)
-#     # print(f"✅ Processed: {file_path} → {output_path}")
-
 def batch_process_directory(input_dir, output_dir):
+    """
+    Run `process_file` on all .csv files in a directory,
+    skipping any files that already have a processed Parquet output.
+    """
     csv_files = glob.glob(os.path.join(input_dir, "*.csv"))
     for file_path in csv_files:
         print(file_path)
@@ -189,3 +187,4 @@ batch_process_directory(
     input_dir='data/Files_To_Pivot',
     output_dir='data/Pivoted_2706'
 )
+
