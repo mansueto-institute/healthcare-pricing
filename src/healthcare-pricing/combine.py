@@ -20,16 +20,15 @@ ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" ,
                      "Standard Charge|Min", "Standard Charge|Max", "Standard Charge|Discounted Cash", 
                      "Estimated Amount|Insurance", "Compared Rates", "Payer Name", "Plan Name", "Insurance|Negotiated Dollar", "Insurance|Negotiated Percent", "Insurance|Methodology", "Insurance|Negotiated Algorithmn", 
                      "Additional Payer Notes", "Additional Generic Notes"
-]
+] #order in which the IDS will appear in the final standardized file
 
-# f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/611899386_resilience-healthcare-west-suburban-medical-center-llc_standardcharges.csv"
 
 """
 cleans and seperates a string into a list of words using regular expression for standardization
 
 word[str]: word to be cleaned
 
-returns cleaned words[set[str]]
+returns cleaned words[list[str]]
 """
 def clean(word, make_stems = True):
     if word is None: #returns empty string for NULL words
@@ -51,6 +50,7 @@ determines how similar a word is to another using Jaccard's scoring method
 
 word[str]: word to be compared
 header_col[str]: other word to be compared against the first
+drop_word_nums [bool]: drops numbers in words where you don't want the numbers to contribute to scoring
 
 returns score[float] the similarity score between the two strings
 """
@@ -58,7 +58,7 @@ def similar(word, header_col, drop_words_nums = True, make_stems = True):
     words = clean(word, make_stems) #cleans words first before comparison
     headers = clean(header_col, make_stems)
 
-    if "code" in words and "code" in headers: #returns 0 score for codes with numbers that done match (i.e code|1 != code|2)
+    if "code" in words and "code" in headers: #returns 0 score for codes with numbers that don't match (i.e code|1 != code|2)
             for s in words:
                 if s.isdigit():
                     if s not in headers:
@@ -67,21 +67,19 @@ def similar(word, header_col, drop_words_nums = True, make_stems = True):
                     drop_words_nums = False
 
     if drop_words_nums: #gets rid of numbers to increase score in some cases
-        #translation_table = str.maketrans("", "", "0123456789")
-        #words = " ".join(words).translate(translation_table)
         words = " ".join(words)
         words = re.findall(r"[A-Za-z]+", words)
 
-    words = set(words)
+    words = set(words) #convert to set for set operations
     headers = set(headers)
 
     union = words | headers
     if not union:  #avoid divide by zero if both sets are empty
         return 0.0
     
-    jaccard_score = len(words & headers) / len(words | headers) #divides the size of words and headers intersection by their union
+    jaccard_score = len(words & headers) / len(union) #divides the size of words and headers intersection by their union
         
-    word_str = " ".join(sorted(words)).lower()
+    word_str = " ".join(sorted(words)).lower() #sort words since sets are unordered
     header_str = " ".join(sorted(headers)).lower()
 
     char_ratio = SequenceMatcher(None, word_str, header_str).ratio()
@@ -95,6 +93,8 @@ finds the best string match for a given word in a list of strings/words
 
 word[str]: word that needs to be matched
 headers[list[str]]: list of strings that word can be matched to
+match header [bool]: set to True if you're matching column names rather than mapping some other value, 
+                     otherwise numbers and stems will make the matching less accurate
 
 returns list[best_match [str], max_score [int]]
 """
@@ -111,7 +111,7 @@ def find_best_match(word, headers, match_header = False):
             scores.append(score)
         
     max_score = max(scores) 
-    best_match = headers[scores.index(max_score)]
+    best_match = headers[scores.index(max_score)] #extracts the string of the best match
 
     return [best_match, max_score]
 
@@ -195,7 +195,10 @@ def clean_quote_chars(file):
 creates a mapping of different header variations in a hopsital price transparency file
 
 directory [str]: path to a directory of hospital price transparency files
-mapping_file [str]: path to a mapping file that has the headers ['id','col]
+mapping_file [str]: path to a mapping file that has the headers ['id','col]. Note that the first few rows must be filled with starter data, for example:
+                    |id, col                 |
+                    |code_1, code_1          |
+                    |Description, Description|
 check1 [bool]: if true outputs a list of potential matches (low score) for unmatched headers
 check2 [bool]: if true outputs all the header columns that do not have an exact match in the mapping
 
@@ -429,16 +432,4 @@ def join_files(directory, mapping_file):
     return pl.concat(dfs, how="diagonal")
 
 if __name__ == "__main__":
-    #new_payer_map = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/Payer Mapping 2.0"
-
-    df2 = standardize_insurance_names(payer_mapping_file, "healthcare_chicago_standardized.parquet")
-    df2.write_parquet("healthcare_chicago_standardized_insurance_corrected.parquet")
-    #print(df2["Payer Name"])
-
-    #new_payer_map = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/Payer Mapping 2.0"
-    # df = create_insurance_mapping(dir, payer_mapping_file, "Payer Name", False, True)
-    # print(df)
-    # df = join_files(dir, mapping_file)
-    # df.write_parquet("healthcare_chicago_standardized.parquet")
-
-
+    create_insurance_mapping(dir, plan_mapping_file,type_check = "Plan Name", check2=True)
