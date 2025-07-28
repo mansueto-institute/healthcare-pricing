@@ -39,6 +39,7 @@ NDC - National Drug Codes
 These codes are used to identify drugs and consist of 11 digits that specify the labeler, product, and package code. 
 
 ## **Final Dataset Schema**
+Note that all the numeric columns were cleaned to remove any 99999999999 values and cast the values from a string to a float. The original columns still exist in the dataset but are not used in any analysis.
 * hospital name: raw hospital file name
 * Description: description of a given procedure
 * Category: describes very specific procedures such as cardiac cathertization 
@@ -50,15 +51,15 @@ These codes are used to identify drugs and consist of 11 digits that specify the
 * Drug Type: type of medication being provided 
 * Drug Unit: how the drug is being measured
 * Standard Charge|Gross: the price which a hospital uses when negotiated with insurance companies to come up with a negotiated rate. This price is often inflated and is rarely what an individual will be charged with even if they don't have insurance
-* Standard Charge|Min: The lowest negotiated rate any insurance company pays the hospital for a given service
-* Standard Charge|Max: The highest negotiated rate any insurance company pays the hospital for a given service
-* Standard Charge|Discounted Cash: the reduced price a hospital offers to patients who pay for services in cash or with cash equivalent
-* Estimated Amount|Insurance: the estimated negotiated rate based on past rates given to the hospital by an insurance provider or what the hospital expects to recieve from that insurance provider
+* Standard Charge|Min_clean: The lowest negotiated rate any insurance company pays the hospital for a given service
+* Standard Charge|Max_clean: The highest negotiated rate any insurance company pays the hospital for a given service
+* Standard Charge|Discounted Cash_clean: the reduced price a hospital offers to patients who pay for services in cash or with cash equivalent
+* Estimated Amount|Insurance_clean: the estimated negotiated rate based on past rates given to the hospital by an insurance provider or what the hospital expects to recieve from that insurance provider
 * Compared Rates: the way in which negotiated rates differ across different providers and insurance plans
 * Payer Name: name of an insurance provider
 * Plan Name: name of specific plan name for a given insurance provider
-* Insurance Negotiated Dollar: the price an insurance provider pays a hospital for a given procedure which is negotiated between the hospitan and insurance provider
-* Insurance Negotiated Percent: the percent of billed charges that an insurance provider has agreed to pay for a specific service
+* Insurance Negotiated Dollar_clean: the price an insurance provider pays a hospital for a given procedure which is negotiated between the hospitan and insurance provider
+* Insurance Negotiated Percent_clean: the percent of billed charges that an insurance provider has agreed to pay for a specific service
 * Insurance Methodology: the way in which the hospital is reimbursed by the insurance provider
 * Insurance Negotiated Algorithmn: represents how hospitals determine the negotiated price for a service based on contracts with insurance providers
 * Additional Payer Notes: notes that are specific to each insurance provider
