@@ -9,6 +9,7 @@ dependencies = [
     "dotenv>=0.9.9",
     "polars>=1.31.0",
     "python-dotenv>=1.1.1",
+    "seaborn>=0.13.2",
     "vegafusion[embed]>=2.0.2",
     "vl-convert-python>=1.8.0",
 ]
@@ -18,4 +19,6 @@ dev = [
     "ipykernel>=6.29.5",
     "pandas>=2.3.0",
     "pyarrow>=20.0.0",
+    "seaborn>=0.13.2",
+    "vegafusion[embed]>=2.0.2",
 ]
