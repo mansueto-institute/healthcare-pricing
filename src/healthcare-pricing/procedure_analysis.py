@@ -1,24 +1,28 @@
 import polars as pl
 from dotenv import load_dotenv
+from typing import List, Tuple
+import os
+
 
 load_dotenv()
-master_file = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/Chicagoland Hospitals Mastersheet_mcr_mcaid checked.parquet"
-turqouise_data = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/code_analysis/turqouise.py/combined_hospital_rates_W_COLUMNS.parquet"
+master_file = mapping_file = os.getenv("MASTER FILE")
+turqouise_data = os.getenv("TURQOUISE FILE")
 tq_df = pl.scan_parquet(turqouise_data)
 df = pl.scan_parquet(master_file)
 
-"""
-takes in a master hospital file and cleans adds two new price columns. 
-Final Rate_estimated writes in the estimated amount first if the negotiated 
-dollar does not exist for that row, otherwise it calculates the price based on negotiated percent. 
-Final Rate_percent instead calculates the price based on negotiated percent first, 
-then takes estimated amount if that doesn't exist
 
-dataframe [LazyDataFrame]: Master Data File
+def clean_file(dataframe: pl.LazyFrame) -> pl.DataFrame:
+    """
+    takes in a master hospital file and cleans adds two new price columns. 
+    Final Rate_estimated writes in the estimated amount first if the negotiated 
+    dollar does not exist for that row, otherwise it calculates the price based on negotiated percent. 
+    Final Rate_percent instead calculates the price based on negotiated percent first, 
+    then takes estimated amount if that doesn't exist
 
-returns final_prices [DataFrame]
-"""
-def clean_file(dataframe):
+    dataframe [LazyDataFrame]: Master Data File
+
+    returns final_prices [DataFrame]
+    """
 
     final_prices = dataframe.with_columns(
         pl.when(
@@ -54,7 +58,13 @@ def clean_file(dataframe):
 
     return final_prices
 
-def clean_hospital_names(hospital_names, output_path):
+def clean_hospital_names(hospital_names: str, output_path: str) -> pl.LazyFrame:
+    """
+    hospital names [str]: Path to hospital name mapping file with [id, col] as the format where id is the old hospital name and col is the new hospital names
+    output_path [str]: Path to where the updated hospital price transparency mastersheet will appear
+
+    returns new_df [Lazyframe] of updated hospital price transparency mastersheet
+    """
     h_names = pl.scan_csv(hospital_names)  # Use scan_csv instead of read_csv
     
     new_df = df.join(
@@ -70,20 +80,19 @@ def clean_hospital_names(hospital_names, output_path):
 
     return new_df
 
-#hospital_names = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/hospital_names.csv"
-#output = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/code_analysis/test.parquet"
-#df2 = clean_hospital_names(hospital_names, output)
 
-"""
-Takes in a masterlist of hospital price transparency data, a medical billing code, 
-and the code column where the code exists and counts the occurances of 
-different methodologies for that code
+def code_occurance_lst(dataframe: pl.LazyFrame, code: List[str], code_col_name: List[str]) -> pl.LazyFrame:
+    """
+    Takes in a masterlist of hospital price transparency data, a medical billing code, 
+    and the code column where the code exists and counts the occurances of 
+    different methodologies for that code
 
-dataframe [LazyDataFrame]: Master List
-code [list[str]]: Medical Billing Code (can be a list for grouping codes)
-code_col_name [str]: Name of column the code exists in
-"""
-def code_occurance_lst(dataframe, code, code_col_name):
+    dataframe [LazyDataFrame]: Master List
+    code [list[str]]: Medical Billing Code (can be a list for grouping codes)
+    code_col_name [str]: Name of column the code exists in
+
+    returns a Lazyframe that counts the number of times a specific methodology occurs for a given medical billing code
+    """
 
     temp_df = dataframe.select(
         [code_col_name, "Insurance|Methodology"]
@@ -108,18 +117,23 @@ def code_occurance_lst(dataframe, code, code_col_name):
 
     return pl.concat([methods,total_occur], how="vertical_relaxed")
 
-"""
-Creates a table of the average cost for a procedure at a given hospital based on Payer Name (Insurance)
 
-dataframe [LazyDataFrame]: Master List
-col_name [str]: Name of column where the code of interest exists
-code [str]: Medical billing code of interest
-price_col_name[str]: Name of column where negotiated dollar prices exist
-hospital_names [list[str]]: list of strings for hospitals of interest (must be exact matches)
+def create_hospital_insurance_table(dataframe: pl.LazyFrame,
+                                    col_name: str, code: str, 
+                                    price_col_name: str, 
+                                    hospital_names: List[str], 
+                                    median_of_median: bool = False) -> Tuple[pl.LazyFrame, float]:
+    """
+    Creates a table of the average cost for a procedure at a given hospital based on Payer Name (Insurance)
 
-returns tuple[ table [Dataframe], median_all [float]], a table of average insurance prices across hospitals and the median of those prices
-"""
-def create_hospital_insurance_table(dataframe, col_name, code, price_col_name, hospital_names, median_of_median = False):
+    dataframe [LazyDataFrame]: Master List
+    col_name [str]: Name of column where the code of interest exists
+    code [str]: Medical billing code of interest
+    price_col_name[str]: Name of column where negotiated dollar prices exist
+    hospital_names [list[str]]: list of strings for hospitals of interest (must be exact matches)
+
+    returns tuple[ table [Dataframe], median_all [float]], a table of average insurance prices across hospitals and the median of those prices
+    """
 
     code_cols = (dataframe
         .select(["hospital name 2.0", col_name, "Payer Name", price_col_name, "Standard Charge|Discounted Cash_clean", "Standard Charge|Gross_clean"])
@@ -160,15 +174,10 @@ def create_hospital_insurance_table(dataframe, col_name, code, price_col_name, h
     return medians_df, median_all 
 
 
-"""
-code_lst = ["44970", "59510", "27130", "27447", "43235", "93306", "92920", "63047", "90935", "45378"]
-for code in code_lst:
-    temp_df = create_hospital_insurance_table(df, "cpt_code", code, "Final Rate_percent")
-    temp_df.write_parquet(f"/Users/lys/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/code analysis/{code}.parquet")
-"""
-
-
-def filter_tq_data(): 
+def filter_tq_data() -> pl.LazyFrame: 
+    """
+    filters turqoise dataframe to cities of interest as a Lazyframe
+    """
     city_lst = [
         "Arlington Heights",
         "Aurora",
@@ -217,15 +226,16 @@ def filter_tq_data():
     tq_chicagoland = tq_df.filter(pl.col("provider_city").is_in(city_lst)) #filters for chicagoland areas (~40 cities)
     return tq_chicagoland
 
-"""
-For some Payers, Medicare Advantage and Mediciad is in the Plan Name as opposed to the Payer so they failed to be correctly mapped. This function looks 
-for these plans and remaps them to the Medicare Advantage or Mediciad version of the Payer.
 
-strs_to_check [list[str]]: Strings of Medicare and Medicaid plan name variations to remap
+def map_mcrs(strs_to_check: List[str]) -> pl.LazyFrame:
+    """
+    For some Payers, Medicare Advantage and Mediciad is in the Plan Name as opposed to the Payer so they failed to be correctly mapped. This function looks 
+    for these plans and remaps them to the Medicare Advantage or Mediciad version of the Payer.
 
-returns [Lazyframe], file with payers remapped
-"""
-def map_mcrs(strs_to_check):
+    strs_to_check [list[str]]: Strings of Medicare and Medicaid plan name variations to remap
+
+    returns [Lazyframe], file with payers remapped
+    """
     return df.with_columns(
         pl.when(pl.col("Plan Name").str.contains_any(strs_to_check, ascii_case_insensitive=True) & pl.col("Payer Name").str.contains_any(strs_to_check, ascii_case_insensitive=True).not_()) #chekcs if any of the strings are included in plan name
         .then(
@@ -235,13 +245,14 @@ def map_mcrs(strs_to_check):
         .alias("Payer Name")
     )
 
-"""
-Checks the number of matches for a given code from our data to the turqouise health data
+def cross_check_codes(code: str, code_col: str, price_col: str) -> Tuple[pl.DataFrame, pl.DataFrame]:
+    """
+    Checks the number of matches for a given code from our data to the turqouise health data
 
-code [str]: medical billing code of interest
-code_col [str]: name of column where medical billing code exists
-"""
-def cross_check_codes(code, code_col, price_col):
+    code [str]: medical billing code of interest
+    code_col [str]: name of column where medical billing code exists
+    price_col [str]: name of column where the prices exist, either "Final Rate_estimated" or "Final Rate_percent"
+    """
     df_cols = df.filter(pl.col(code_col) == code).select(price_col).drop_nulls().collect()
 
     tq_cols = (tq_df
@@ -261,6 +272,8 @@ def cross_check_codes(code, code_col, price_col):
 
     return matched, unmatched
 
+#very simply code to remap a few insurance companies that had incorrect mappings
+"""
 old = ["AETNA Medicare Advantage",
         "AETNA OUTPT GOV'T",
         "Aetna Professional",
@@ -290,3 +303,4 @@ new = ["Aetna",
 
 new_df = df.with_columns(pl.col("Payer Name").replace(old, new).alias("Payer Name"))
 new_df.sink_parquet("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/code_analysis/mcr_mcaid_payer_checked.parquet")
+"""
