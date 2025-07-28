@@ -430,34 +430,4 @@ def join_files(directory, mapping_file):
     return pl.concat(dfs, how="diagonal")
 
 if __name__ == "__main__":
-
-    #df = join_files("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder", mapping_file)
-    #df.write_csv("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/joined.csv")
-    #print(df)
-
-    #df2 = df["Payer Name"].unique()
-    #lst = df2.to_list()
-    #lst = [val.lower() for val in lst]
-    #print(lst)
-
-    #test_dir = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder"
-    #df = create_headers_mapping(dir, mapping_file, False, True)
-    #df = create_headers_mapping(dir, mapping_file, False, True)
-    
-    print(df)
-
-    #f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/223682760_riveredge_standardcharges.csv"
-
-    #df = standardize_file(f, mapping_file, ordered_ids)
-    #print(df)
-
-    f = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/test_folder/resurrection_payer_charges_full.csv"
-
-    df = standardize_file(f, mapping_file, ordered_ids)
-    print(df["code|2|type"])
-    #df = standardize_insurance_names(payer_mapping_file, df)
-    #print(df["Payer Name"])
-    # 
-
-    
     create_insurance_mapping(dir, plan_mapping_file,type_check = "Plan Name", check2=True)
