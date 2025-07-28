@@ -1,37 +1,37 @@
 # **Chicagoland Health Price Transparency Data Analysis**
 
 ## **Project Purpose**
-The goal of this project was to compare hospital price transparency data in the Chicagoland area. This analysis looks at 81 unique hospital price transparency files and compared the medians of the top five insurance companies across hospitals for a set of 10 procedures.   
+The goal of this project was to compare hospital price transparency data in the Chicagoland area. This analysis examines 81 unique hospital price transparency files and compares the medians of the top five insurance companies across hospitals for a set of 10 procedures.   
 
 ## **Different Medical Billing Codes**
 ### CPT/HCPCS Codes:
 CPT - Current Procedural Technology
 HCPCS - Healthcare Common Procedure Coding System
 
-These codes are five-digit numeric codes that report procedures, physician services, and diagnostic testing. Both codes include a Level I and Level II codes. Level I codes identify procedures and are the same set of codes for both CPT and HCPCS. Level II CPT codes typically identify medical supplies and equipment. Level II HCPCS codes are primarily used for Medicare and Medicaid medical billing and begin with a single letter followed by four digits. 
+These codes are five-digit numeric codes that report procedures, physician services, and diagnostic testing. Both codes include Level I and Level II codes. Level I codes identify procedures and are the same set of codes for both CPT and HCPCS. Level II CPT codes typically identify medical supplies and equipment. Level II HCPCS codes are primarily used for Medicare and Medicaid medical billing and begin with a single letter followed by four digits. 
 
 ### CPT/HCPCS Modifiers
-Medical Billing code modifiers are used to provide additional information about a given medical procedure/service without changing the meaning of the code. Each modifier is two characters (letter or number) that is appended to a CPT/HCPCS code. For example, modifier 50 indicates that a procudre was performed on both sides of the body instead of one. While there is a modifiers column in many health price transparency files, they are often empty and the modifiers then exist as part of a seperate code column.
+Medical Billing code modifiers are used to provide additional information about a given medical procedure/service without changing the meaning of the code. Each modifier is two characters (letter or number) that are appended to a CPT/HCPCS code. For example, modifier 50 indicates that a procedure was performed on both sides of the body instead of one. While there is a modifiers column in many health price transparency files, they are often empty, and the modifiers then exist as part of a separate code column.
 
 ### MS-DRG Codes:
-MS-DRG - Medicare Severity Diagnosis Related Groups
+MS-DRG - Medicare Severity Diagnosis-Related Groups
 
-These 3-digit codes are used to classify inpatient hospital cases into grups to determine how much Medicare will pay the hospital for treating a patient. MS-DRG codes are grouped based on patient diagnosis, procedures performed, age, sex, and discharge status. One MS-DRG code may include room charges, medications administered, and a procedure which is different from CPT/HCPCS codes that charge all of these services seperately. 
+These 3-digit codes are used to classify inpatient hospital cases into groups to determine how much Medicare will pay the hospital for treating a patient. MS-DRG codes are grouped based on patient diagnosis, procedures performed, age, sex, and discharge status. One MS-DRG code may include room charges, medications administered, and a procedure which is different from CPT/HCPCS codes that charge all of these services separately. 
 
 ### APR-DRG Codes:
-APR-DRG - All Patient Refined Diagnosis Related Groups
+APR-DRG - All Patient Refined Diagnosis-Related Groups
 
-These codes are similar to MS-DRG codes in the sense that it groups hospital cases into groups. The main difference is that APR-DRG codes are used by payers and hospitals as opposed to being used by Medicare. 
+These codes are similar to MS-DRG codes in the sense that they group hospital cases into groups. The main difference is that APR-DRG codes are used by payers and hospitals as opposed to being used by Medicare. 
 
 ### CDM Codes:
 CDM - Charge Description Master
 
-These codes are standardized codes used to identify a hospitals services and their corresponding price. These CDM codes are unique to each hospital and serve as an internal mapping to other codes. 
+These codes are standardized codes used to identify a hospital's services and their corresponding price. These CDM codes are unique to each hospital and serve as an internal mapping to other codes. 
 
 ### RC Codes:
 RC - Revenue Codes
 
-These codes are used to identify specific accomodation types of services. Each RC code is 3-4 digits and often describes charges for private rooms, radiology & lab services, or physical therapies. 
+These codes are used to identify specific accommodation types of services. Each RC code is 3-4 digits and often describes charges for private rooms, radiology & lab services, or physical therapies. 
 
 ### NDC Codes:
 NDC - National Drug Codes
@@ -42,43 +42,43 @@ These codes are used to identify drugs and consist of 11 digits that specify the
 Note that all the numeric columns were cleaned to remove any 99999999999 values and cast the values from a string to a float. The original columns still exist in the dataset but are not used in any analysis.
 * hospital name: raw hospital file name
 * Description: description of a given procedure
-* Category: describes very specific procedures such as cardiac cathertization 
+* Category: describes very specific procedures such as cardiac catheterization 
 * Setting: indicates if a procedure is inpatient or outpatient
-* Billing Class: refers to the type of billing associated with a service including "professional", "facility", or "both"
+* Billing Class: refers to the type of billing associated with a servic,e including "professional", "facility", or "both"
 * Modifiers: modifications added to a procedure
 * code|1-5: numeric or alphanumeric billing code
 *code|1-5|type: indicated medical billing code type (CPT, HCPCS, MS-DRG, etc.)
 * Drug Type: type of medication being provided 
 * Drug Unit: how the drug is being measured
-* Standard Charge|Gross: the price which a hospital uses when negotiated with insurance companies to come up with a negotiated rate. This price is often inflated and is rarely what an individual will be charged with even if they don't have insurance
+* Standard Charge|Gross: the price that a hospital uses when negotiating with insurance companies to come up with a negotiated rate. This price is often inflated and is rarely what an individual will be charged with, even if they don't have insurance
 * Standard Charge|Min_clean: The lowest negotiated rate any insurance company pays the hospital for a given service
 * Standard Charge|Max_clean: The highest negotiated rate any insurance company pays the hospital for a given service
-* Standard Charge|Discounted Cash_clean: the reduced price a hospital offers to patients who pay for services in cash or with cash equivalent
-* Estimated Amount|Insurance_clean: the estimated negotiated rate based on past rates given to the hospital by an insurance provider or what the hospital expects to recieve from that insurance provider
+* Standard Charge|Discounted Cash Clean: the reduced price a hospital offers to patients who pay for services in cash or with a cash equivalent
+* Estimated Amount|Insurance_clean: the estimated negotiated rate based on past rates given to the hospital by an insurance provider or what the hospital expects to receive from that insurance provider
 * Compared Rates: the way in which negotiated rates differ across different providers and insurance plans
 * Payer Name: name of an insurance provider
-* Plan Name: name of specific plan name for a given insurance provider
-* Insurance Negotiated Dollar_clean: the price an insurance provider pays a hospital for a given procedure which is negotiated between the hospitan and insurance provider
+* Plan Name: name of the specific plan name for a given insurance provider
+* Insurance Negotiated Dollar_clean: the price an insurance provider pays a hospital for a given procedure, which is negotiated between the hospital and insurance provider
 * Insurance Negotiated Percent_clean: the percent of billed charges that an insurance provider has agreed to pay for a specific service
 * Insurance Methodology: the way in which the hospital is reimbursed by the insurance provider
-* Insurance Negotiated Algorithmn: represents how hospitals determine the negotiated price for a service based on contracts with insurance providers
+* Insurance Negotiated Algorithm: represents how hospitals determine the negotiated price for a service based on contracts with insurance providers
 * Additional Payer Notes: notes that are specific to each insurance provider
 * Additional Generic Notes: notes that are specific to the hospital or service being provided
-* cpt_code: column that includes only cpt/hcpcs codes
-* ms_drg_code: column that includes only ms-drg codes
-* apr_drg_code: columns that only includes apr-drg codes
-* Final Rate_estimated (What our data analysis uses): standardized rate column where if negotiated price doesn't exist then the estimated amount is taken before calculating the dollar amount using gross charge and negotiated percent
-* Final Rate_percent: standardized rate column where negotiated dollar is calculated using the gross charge if negotiated dollar is not present, otherwise take estimated amount
+* cpt_code: column that includes only CPT/HCPCS codes
+* ms_drg_code: column that includes only MS-DRG codes
+* apr_drg_code: columns that only include APR-DRG codes
+* Final Rate_estimated (What our data analysis uses): standardized rate column where if negotiated price doesn't exist, then the estimated amount is taken before calculating the dollar amount using gross charge and negotiated percent
+* Final Rate_percent: standardized rate column where negotiated dollar is calculated using the gross charge if negotiated dollar is not present, otherwise, take the estimated amount
 * hospital name 2.0: the standardized hospital names
 
 ## **File Processing**
-Each price transparency file has a slightly different schema which required signifigant processing and standardization steps. Some files followed a wide format where different insurance companies (Payers) spanned across hundreds of colums. Other files followed a long format where Payers were condensed into one column and a few files were condensed into JSONs. 
+Each price transparency file has a slightly different schema, which requires significant processing and standardization steps. Some files followed a wide format where different insurance companies (Payers) spanned across hundreds of columns. Other files followed a long format where Payers were condensed into one column, and a few files were condensed into JSONs. 
 1. Convert any JSON files to Long Files using jsontocsv.py
 2. Convert any wide files to Long using standard_pivot_code.py
         * run process_file() first
         * for any files that fail to convert in process_file() run print_header() and copy the columns that require pivoting into simple_pivot()
-        * Note that both of these functions return polars dataframes so they must be manually written into a folder
-3. Create a column mapping file to convert column names from original an healthcare transparency file to a standardize set of headers. The mapping file must be a csv and be written using id and col as the two header columns. The base of the mapping file should include all standardized column names under 'id' and one variation of these column names under 'col'.  
+        * Note that both of these functions return polar dataframes,s o they must be manually written into a folder
+3. Create a column mapping file to convert column names from the original healthcare transparency file to a standardized set of headers. The mapping file must be a CSV and be written using id and col as the two header columns. The base of the mapping file should include all standardized column names under 'id' and one variation of these column names under 'col'.  
         * Note: For the mapping functions to work effectively there must be an id for every column that is needed in the final standardized file
 4. Using the mapping file just created, run create_headers_mapping() in combine.py
         * For any files that crash or run into errors are due to schema errors. In this case try running clean_quote_chars() in combine.py on the failing file and re-run the mapping with the cleaned file. If this does not work, manually editing the file may be required.
