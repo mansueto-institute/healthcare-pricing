@@ -2,6 +2,7 @@ import polars as pl
 import unittest
 from pathlib import Path
 
+#THIS CODE DOES NOT DO MUCH/ ANYTHING IMPORTANT. 
 #Replace /path/to/your/input.csv and output.csv with real paths.
 
 #python text_code_analysis_all_files.py 
