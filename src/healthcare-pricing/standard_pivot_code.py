@@ -1,6 +1,15 @@
 import os
 import glob
 import polars as pl
+from combine import find_header_row
+
+ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" , 
+                     "code|1","code|1|type","code|2", "code|2|type", "code|3","code|3|type", "code|4", "code|4|type", 
+                     "code|5", "code|5|type", "Drug Type", "Drug Unit", "Standard Charge|Gross", 
+                     "Standard Charge|Min", "Standard Charge|Max", "Standard Charge|Discounted Cash", 
+                     "Estimated Amount|Insurance", "Compared Rates", "Payer Name", "Plan Name", "Insurance|Negotiated Dollar", "Insurance|Negotiated Percent", "Insurance|Methodology", "Insurance|Negotiated Algorithmn", 
+                     "Additional Payer Notes", "Additional Generic Notes"
+]
 
 def find_header_row(file_path, max_scan_rows=25):
     """
@@ -181,6 +190,78 @@ def batch_process_directory(input_dir, output_dir):
             print(f"File already processed: {output_path}")
             continue
         process_file(file_path, output_dir)
+
+"""
+Prints the header file using a matching function from combine.py 
+
+file[str]: path to hospital price transparency file of interest 
+diff_header [int]: header row index for uniquely formatted files that require the header index to be inputted 
+                   manually rather than automatically matched
+
+prints col_names [list[str]], a list of headers to input into simple pivot
+"""
+def print_header(file, diff_header = 0):
+    if diff_header:
+        header_idx = diff_header #inputs header row index manually
+    else:
+        header_idx, _ = find_header_row(file, ordered_ids) #extracts header row index automatically
+
+    col_names = pl.read_csv(file, skip_rows = header_idx, encoding="latin1", n_rows = 0, has_header= True, truncate_ragged_lines= True, 
+                infer_schema= False, quote_char=None).columns
+    
+    print(col_names) #prints the header for copy & pasting
+
+"""
+Manual pivot function for files with abnormal formatting
+
+file [str]: path to hospital price transparency file
+cols_to_pivot: [list[str]]: names of the columns that need pivoting
+offset[int]: the number of columns in a payer group. For example the following would require an offset of 2:
+            |Aetna_negotiated rate| Aetna_negotiated_percent| BCBS_negotiated rate| BCBS_negotiated_percent|
+"""
+def simple_pivot(file, cols_to_pivot, offset, new_col_names, output, end_index = 0):
+    header_idx, _ = find_header_row(file, ordered_ids)
+    try:
+        hospital_file = pl.read_csv(
+            file, skip_rows=header_idx, has_header=True, encoding="latin1", infer_schema_length=0
+        )  # list of column headers
+    except pl.exceptions.ComputeError:
+        hospital_file = pl.read_csv(
+            file, skip_rows=header_idx, has_header=True, encoding="latin1", infer_schema_length=0, quote_char=None
+        )  # list of column headers
+
+    headers = hospital_file.columns #extracts header row
+    start_idx = headers.index(cols_to_pivot[0]) #gets index of where pivoting begins
+
+    offset_accum = 0 #start offset_accum at zero and increment by offset parameter
+    pivoted_file = []
+
+    cols_to_keep = headers[: start_idx] #extracts columns that don't need pivoting
+
+    for offset_accum in range(0, len(cols_to_pivot) - len(headers[end_index:]), offset): #skips range of columns by offset
+        pivoting_cols = headers[start_idx + offset_accum: start_idx + offset_accum + offset]
+
+        payer = pivoting_cols[0] 
+        payer_name = pl.lit(payer).alias("payer_name") #add basic payer and plan name columns
+        plan_name = pl.lit(payer).alias("plan_name")
+
+        if end_index:
+            end_headers = headers[end_index:]
+            select_lst = [*cols_to_keep, payer_name, plan_name, *pivoting_cols, end_headers]
+        else:
+            select_lst = [*cols_to_keep, payer_name, plan_name, *pivoting_cols] #unpacks lists using * and adds expressions
+
+        temp_df = hospital_file.select(select_lst)
+
+        rename_map = dict(zip(pivoting_cols, new_col_names)) #create key, value pairs for renaming cols
+        temp_df = temp_df.rename(rename_map) #rename cols based on new map
+
+        offset_accum += offset
+        pivoted_file.append(temp_df)
+
+    new_df = pl.concat(pivoted_file, how="vertical")    
+    new_df.write_parquet(output)
+    return new_df
 
 # === RUN THE SCRIPT ===
 batch_process_directory(
