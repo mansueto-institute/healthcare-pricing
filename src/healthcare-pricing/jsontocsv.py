@@ -98,9 +98,5 @@ combined_df = pd.DataFrame(records)
 combined_csv_path = "/Users/AnoushkaGehani/Library/Desktop/Manseuto/data/ingalls_standardcharges_combined.csv"
 combined_df.to_csv(combined_csv_path, index=False)
 
-#Display the DataFrame inside a notebook (if using ace_tools + Jupyter)
-import ace_tools as tools
-tools.display_dataframe_to_user(name="Ingalls Standard Charges Combined", dataframe=combined_df)
-
 #CSV is saved at: /Users/AnoushkaGehani/Library/Desktop/Manseuto/data/ingalls_standardcharges_combined.csv
 
