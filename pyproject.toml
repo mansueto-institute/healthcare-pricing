@@ -1,6 +1,6 @@
 [project]
 name = "healthcare-pricing"
-version = "0.1.0"
+version = "0.1.1"
 description = "Healthcare Price Transparency"
 readme = "README.md"
 requires-python = ">=3.13"
