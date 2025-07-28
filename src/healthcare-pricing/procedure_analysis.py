@@ -150,9 +150,9 @@ def create_hospital_insurance_table(dataframe, col_name, code, price_col_name, h
 
     return medians_df, median_all
 
-names = df.select("hospital name 2.0").unique().collect().to_series().to_list()
-table = create_hospital_insurance_table(df,"cpt_code", ["27447"],"Final Rate_estimated", names)
-print(table[0].collect())
+# names = df.select("hospital name 2.0").unique().collect().to_series().to_list()
+# table = create_hospital_insurance_table(df,"cpt_code", ["27447"],"Final Rate_estimated", names)
+# print(table[0].collect())
 
 """
 code_lst = ["44970", "59510", "27130", "27447", "43235", "93306", "92920", "63047", "90935", "45378"]
