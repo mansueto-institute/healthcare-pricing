@@ -324,9 +324,10 @@ def get_insurance_cols(mapping_file: str, hospital_file: str, field: str) -> Lis
     new = insur_ids.select("id").to_series().to_list()
 
     missing = set(original_insur_ids) - set(old)
+    missing = set(original_insur_ids) - set(old)
     if missing:
         print(f"ERROR: Missing Mapping Entries, please re-run insurance mapping code for field: {field}")
-        return None
+        print(f"Missing entries: {missing}")
 
     return [old, new]
 
@@ -370,7 +371,6 @@ def standardize_file(file: str, mapping_file: str, ordered_ids: List[str]) -> pl
     bad_cols = []
     for c in hospital_file.columns:
         new_col = hospital_map.filter(pl.col("col") == c).select("id")  # gets entire column that maps to that id
-
         if not new_col.is_empty():
             col_val = new_col.item(0, 0)
 
@@ -419,8 +419,7 @@ def join_files(directory: str, mapping_file: str) -> pl.DataFrame:
     """
     dfs = []
     for file in os.listdir(directory):
-        if file.endswith(".csv") or file.endswith(".parquet"):
-
+        if (file.endswith(".csv") or file.endswith(".parquet")) and ("archive" not in file):
             full_path = os.path.join(directory, file)
 
             df = standardize_file(full_path, mapping_file, ordered_ids)
@@ -441,10 +440,10 @@ def standardize_insurance_names(payer_mapping: str, master_file: str) -> pl.Data
 
     payer_ids = get_insurance_cols(payer_mapping, standard_file, "Payer Name")
     
-    if payer_ids == None:
+    if payer_ids is None:
         return
 
-    standard_file = standard_file.with_columns(pl.col("Payer Name").replace(payer_ids[0], payer_ids[1]).alias("Payer Name"))
+    standard_file = standard_file.with_columns(pl.col("Payer Name").str.strip_chars().replace(payer_ids[0], payer_ids[1]).alias("Payer Name"))
 
     return standard_file
 
