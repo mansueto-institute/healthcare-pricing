@@ -72,4 +72,4 @@ for filename in os.listdir(folder_path):
 
         #Write to output folder
         matched_codes_df.write_csv(output_file_path)
-        print(f"✅ Processed and saved: {output_file_path}")
+        print(f" Processed and saved: {output_file_path}")
