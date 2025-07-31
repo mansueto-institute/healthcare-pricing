@@ -173,7 +173,7 @@ def process_file(file_path, output_dir):
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
     df_wide.sink_parquet(output_path)
-    print(f"✅ Processed: {file_path} → {output_path}")
+    print(f" Processed: {file_path} → {output_path}")
 
     return df_wide
 
