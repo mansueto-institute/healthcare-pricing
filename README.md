@@ -98,3 +98,11 @@ To put estimate the price of any given procedure we standardized flat rates usin
 3. Percent of Billed Charges: Multiplies the standard gross charge by the negotiated percent if no other type is available. 
 
 Next, we filter behavioral and children's hospitals out of our analysis. We further filter for the top five insurance providers (Cigna, Blue Cross Blue Shield, Aetna, Humana, and UnitedHealthCare). Most visualizations take the median of all the plans provided in the hospital for each of the five payers as thousands of insurance plans exist and are difficult to match accurately. Another reason for taking the median is slight price differences caused by CPT/HCPCS modifiers since it is difficult to distingish what modifiers are likely to be added to a given procedure. 
+
+Available code for analysis may be broken up into the following categories:
+1. Median Price Distributions: Any graphs that analyze median prices will display the distribution across all filtered hospitals and take the median of the negotiated dollar amount each payer reports in a given hospital
+2. Plan Distributions: Any graphs that analyze plan distribution will show the interquartile range for all available plans in a hospital or plot all plans on an axis for a more informative display
+3. Weighted Price Rankings: Any graphs that analyze prices by rankings will take frequently appearing codes across all inputed hospitals and output a ranking from most to least expensive hospitals
+4. Discounted Cash Dsitributions: Any graphs that analyze discounted cash will take the median of the discounted cash for a given procedure at a given hospital. Some visualizations may also compare discounted cash to negotiated rates
+
+All methods of analysis can be found in visualize.py.
