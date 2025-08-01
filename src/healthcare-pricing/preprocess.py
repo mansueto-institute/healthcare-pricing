@@ -3,12 +3,13 @@ import polars as pl
 import os
 from dotenv import load_dotenv
 
-#Optionally load environment variables from a .env file (if used for file paths or credentials)
-#load_dotenv()
 
-#Define the path to the raw hospital pricing data
-#This can be replaced with os.getenv("HOSP_CON") if using environment variable
-hospital_files = "/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/healthcare_chicago_standardized_insurance_corrected.parquet"
+#Optionally load environment variables from  .env file 
+load_dotenv()
+
+#Define the path to the  hospital pricing data
+hospital_files = os.getenv("MASTER_FILE")
+output = os.getenv("MASTER_PROCESSED")
 
 #Load the Parquet file lazily using Polars for efficient processing of large data
 df_hosp = pl.scan_parquet(hospital_files)
@@ -120,5 +121,4 @@ df_codes = df_codes.with_columns(
 )
 
 #Step 6: Save the cleaned and enriched DataFrame to a compressed Parquet file for downstream analysis
-output = "/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/healthcare_cleaned_july10.parquet"
 df_codes.sink_parquet(output, compression="gzip")
