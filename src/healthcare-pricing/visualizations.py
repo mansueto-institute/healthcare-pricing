@@ -37,26 +37,33 @@ ms_drg_codes ={ #list of 10 ms-drg codes
     "Hip Arthoplasty": '470', 
     "Knee arthroplasty": '470', 
     "Upper GI Endoscopy": '392', 
+    "Diagnostic Echocardiogram": None,
     "PCI": '251', 
     "Laminectomy": '029', 
     "Hemodialysis": '682', 
+    "X-Ray": None, 
+    "Colonoscopy": None,
+    "Ultrasound": None, 
+
+
 }
 
 apr_drg_codes = {
-     "Appendectomy": ['233', '234'], 
-     "C-Section": ['539', '540'],
-     "Hip Arthoplasty": ['323', '324'], 
-    "Knee arthroplasty": ['325', '326'], "Upper GI Endoscopy": ['240','241','242', '243', '244', '245', '246', 
-                            '247', '248', '249'], 
-     "Diagnostic Echocardiogram": None, 
-     "PCI": ['174', '175'], 
-     "Laminectomy": ['310'], 
-     "Hemodialysis": ['440', '441', '442', '443', '444', '445', '446', '447', 
-                      '461', '462', '463', '465', '466' '468', '469', '470'], 
-     "Colonoscopy": None, 
-     "Ultrasound": None,
-     "X-Ray": None
- }
+    "Appendectomy": ['233', '234'], 
+    "C-Section": ['539', '540'],
+    "Hip Arthoplasty": ['323', '324'], 
+    "Knee arthroplasty": ['325', '326'], 
+    "Upper GI Endoscopy": ['240','241','242', '243', '244', '245', '246', 
+                           '247', '248', '249'], 
+    "Diagnostic Echocardiogram": None, 
+    "PCI": ['174', '175'], 
+    "Laminectomy": ['310'], 
+    "Hemodialysis": ['440', '441', '442', '443', '444', '445', '446', '447', 
+                     '461', '462', '463', '465', '466' '468', '469', '470'], 
+    "Colonoscopy": None, 
+    "Ultrasound": None,
+    "X-Ray": None
+}
 
 lst_codes = {
     "cpt_code": [cpt_codes, "CPT"],
@@ -736,11 +743,11 @@ def high_variation(df, code_type, sort_on):
 
     """
     df_filt = filter_data(df)
-    df_filt = df.filter(pl.col(code_type).is_not_null())
+    df_filt = df_filt.filter(pl.col(code_type).is_not_null())
 
     # we filter to only those codes that have a frequency of 0.1 or greater
 
-    codes = create_code_frequency_table(df, code_type).filter(pl.col('frequency') >= 0.1).select(code_type).collect().to_series().to_list()
+    codes = create_code_frequency_table(df_filt, code_type).filter(pl.col('frequency') >= 0.1).select(code_type).collect().to_series().to_list()
 
     if code_type == 'cpt_code': 
         df_filt = df_filt.filter(pl.col('cpt_code').is_in(codes))
@@ -792,13 +799,15 @@ def vis_high_var(df, code_type, charge_type, rnk = 1):
     
     """
 
-    df_filt = filter_data(df)
+    
     try:
-        code = high_variation(df_filt, code_type, charge_type).select(code_type).to_series().item(rnk - 1)
+        code = high_variation(df, code_type, charge_type).select(code_type).to_series().item(rnk - 1)
         print(code)
     except IndexError:
         print(f"No data available for rank {rnk} in {code_type} with charge type {charge_type}.")
         return None
+    
+    df_filt = filter_data(df)
     
     df_proc = df_filt.filter(pl.col(code_type) == code)
     
@@ -923,7 +932,7 @@ def gen_viz(df, procedure):
 
         stacked_chart = alt.vconcat(*charts)
         file_path = os.path.join(deliverables_folder, f'{procedure}.png')
-        stacked_chart.save('stacked_chart.png')
+        stacked_chart.save(file_path)
     
     return stacked_chart
 
