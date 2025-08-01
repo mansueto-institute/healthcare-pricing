@@ -3,8 +3,12 @@ from dotenv import load_dotenv
 from typing import List, Tuple
 import os
 
-df = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/mcr_mcaid_payer_checked.parquet"
-df = pl.scan_parquet(df)
+load_dotenv()
+master_file = os.getenv("MASTER_FILE")
+tq_file = os.getenv("TURQOUISE_FILE")
+
+master_df = pl.scan_parquet(master_file)
+tq_df = pl.scan_parquet(tq_file)
 
 def clean_file(dataframe: pl.LazyFrame) -> pl.DataFrame:
     """
@@ -113,7 +117,7 @@ def code_occurance_lst(dataframe: pl.LazyFrame, code: List[str], code_col_name: 
     return pl.concat([methods,total_occur], how="vertical_relaxed")
 
 
-def create_hospital_insurance_table(dataframe: str,
+def create_hospital_insurance_table(dataframe: pl.LazyFrame,
                                     col_name: str, code: str, 
                                     price_col_name: str, 
                                     hospital_names: List[str], 
@@ -129,7 +133,6 @@ def create_hospital_insurance_table(dataframe: str,
 
     returns tuple[ table [Dataframe], median_all [float]], a table of average insurance prices across hospitals and the median of those prices
     """
-    dataframe = pl.scan_parquet(dataframe)
     code_cols = (dataframe
         .select(["hospital name 2.0", col_name, "Payer Name", price_col_name, "Standard Charge|Discounted Cash_clean", "Standard Charge|Gross_clean"])
         .filter(
@@ -168,10 +171,6 @@ def create_hospital_insurance_table(dataframe: str,
 
     return medians_df, median_all 
 
-hos = df.select("hospital name 2.0").unique().collect().to_series().to_list()
-temp = create_hospital_insurance_table("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/mcr_mcaid_payer_checked.parquet", "cpt_code", "27447", "Final Rate_estimated", hos, True)
-
-print(temp[1])
 
 def filter_tq_data() -> pl.LazyFrame: 
     """
@@ -270,36 +269,3 @@ def cross_check_codes(code: str, code_col: str, price_col: str) -> Tuple[pl.Data
     unmatched = tq_cols.join(df_cols, on = "Final Rate_estimated", how = "anti")
 
     return matched, unmatched
-
-#very simply code to remap a few insurance companies that had incorrect mappings
-"""
-old = ["AETNA Medicare Advantage",
-        "AETNA OUTPT GOV'T",
-        "Aetna Professional",
-        "BCBS Blue Choice",
-        "BCBS BLUE CHOICE",
-        "Blue Cross Blue Shield",
-        "Blue Cross HMO",
-        "BLUE Medicare Advantage",
-        "Cigna Commercial",
-        "Humana ",
-        "HUMANA Medicare Advantage",
-        "Medicare Medicare Advantage"
-        ]
-new = ["Aetna",
-        "Aetna", 
-        "Aetna", 
-        "Blue Cross Blue Shield (BCBS)", 
-        "Blue Cross Blue Shield (BCBS)", 
-        "Blue Cross Blue Shield (BCBS)", 
-        "Blue Cross Blue Shield (BCBS)",
-        "Blue Medicare Advantage",
-        "Cigna",
-        "Humana",
-        "Humana Medicare Advantage",
-        "Medicare Advantage"
-        ]
-
-new_df = df.with_columns(pl.col("Payer Name").replace(old, new).alias("Payer Name"))
-new_df.sink_parquet("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/code_analysis/mcr_mcaid_payer_checked.parquet")
-"""
