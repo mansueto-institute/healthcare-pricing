@@ -747,7 +747,7 @@ def high_variation(df, code_type, sort_on):
 
     # we filter to only those codes that have a frequency of 0.1 or greater
 
-    codes = create_code_frequency_table(df, code_type).filter(pl.col('frequency') >= 0.1).select(code_type).collect().to_series().to_list()
+    codes = create_code_frequency_table(df_filt, code_type).filter(pl.col('frequency') >= 0.1).select(code_type).collect().to_series().to_list()
 
     if code_type == 'cpt_code': 
         df_filt = df_filt.filter(pl.col('cpt_code').is_in(codes))
@@ -801,7 +801,7 @@ def vis_high_var(df, code_type, charge_type, rnk = 1):
 
     
     try:
-        code = high_variation(df_filt, code_type, charge_type).select(code_type).to_series().item(rnk - 1)
+        code = high_variation(df, code_type, charge_type).select(code_type).to_series().item(rnk - 1)
         print(code)
     except IndexError:
         print(f"No data available for rank {rnk} in {code_type} with charge type {charge_type}.")
