@@ -133,14 +133,16 @@ def create_hospital_insurance_table(dataframe: pl.LazyFrame,
 
     returns tuple[ table [Dataframe], median_all [float]], a table of average insurance prices across hospitals and the median of those prices
     """
+    #dataframe = pl.scan_parquet(dataframe)
+
     code_cols = (dataframe
         .select(["hospital name 2.0", col_name, "Payer Name", price_col_name, "Standard Charge|Discounted Cash_clean", "Standard Charge|Gross_clean"])
         .filter(
-            pl.col(col_name) == code,
-            pl.col(price_col_name) < 9_999_999,
-            pl.col("hospital name 2.0").is_in(hospital_names),
-            pl.col("Payer Name").is_in(["UnitedHealthCare (UHC)", "Aetna", "Blue Cross Blue Shield (BCBS)", "Cigna", "Humana", "Medicare"])
-        )
+            (pl.col(col_name) == code),
+            (pl.col(price_col_name) < 9_999_999),
+            (pl.col("hospital name 2.0").is_in(hospital_names)),
+            (pl.col("Payer Name").is_in(["UnitedHealthCare (UHC)", "Aetna", "Blue Cross Blue Shield (BCBS)", "Cigna", "Humana", "Medicare"])
+            ))
     ) #filters dataframe for medical billing code of interest, hospitals of interest, and top 5 insurance companies (i.e Payers)
 
     cash = code_cols.group_by(
