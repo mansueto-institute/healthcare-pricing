@@ -3,13 +3,8 @@ from dotenv import load_dotenv
 from typing import List, Tuple
 import os
 
-
-load_dotenv()
-master_file = mapping_file = os.getenv("MASTER FILE")
-turqouise_data = os.getenv("TURQOUISE FILE")
-tq_df = pl.scan_parquet(turqouise_data)
-df = pl.scan_parquet(master_file)
-
+df = "/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/mcr_mcaid_payer_checked.parquet"
+df = pl.scan_parquet(df)
 
 def clean_file(dataframe: pl.LazyFrame) -> pl.DataFrame:
     """
@@ -118,7 +113,7 @@ def code_occurance_lst(dataframe: pl.LazyFrame, code: List[str], code_col_name: 
     return pl.concat([methods,total_occur], how="vertical_relaxed")
 
 
-def create_hospital_insurance_table(dataframe: pl.LazyFrame,
+def create_hospital_insurance_table(dataframe: str,
                                     col_name: str, code: str, 
                                     price_col_name: str, 
                                     hospital_names: List[str], 
@@ -126,7 +121,7 @@ def create_hospital_insurance_table(dataframe: pl.LazyFrame,
     """
     Creates a table of the average cost for a procedure at a given hospital based on Payer Name (Insurance)
 
-    dataframe [LazyDataFrame]: Master List
+    dataframe [str]: Master List
     col_name [str]: Name of column where the code of interest exists
     code [str]: Medical billing code of interest
     price_col_name[str]: Name of column where negotiated dollar prices exist
@@ -134,11 +129,11 @@ def create_hospital_insurance_table(dataframe: pl.LazyFrame,
 
     returns tuple[ table [Dataframe], median_all [float]], a table of average insurance prices across hospitals and the median of those prices
     """
-
+    dataframe = pl.scan_parquet(dataframe)
     code_cols = (dataframe
         .select(["hospital name 2.0", col_name, "Payer Name", price_col_name, "Standard Charge|Discounted Cash_clean", "Standard Charge|Gross_clean"])
         .filter(
-            pl.col(col_name).is_in(code),
+            pl.col(col_name) == code,
             pl.col(price_col_name) < 9_999_999,
             pl.col("hospital name 2.0").is_in(hospital_names),
             pl.col("Payer Name").is_in(["UnitedHealthCare (UHC)", "Aetna", "Blue Cross Blue Shield (BCBS)", "Cigna", "Humana", "Medicare"])
@@ -173,6 +168,10 @@ def create_hospital_insurance_table(dataframe: pl.LazyFrame,
 
     return medians_df, median_all 
 
+hos = df.select("hospital name 2.0").unique().collect().to_series().to_list()
+temp = create_hospital_insurance_table("/Users/lys/Documents/healthcare-pricing/healthcare-pricing/src/healthcare-pricing/mcr_mcaid_payer_checked.parquet", "cpt_code", "27447", "Final Rate_estimated", hos, True)
+
+print(temp[1])
 
 def filter_tq_data() -> pl.LazyFrame: 
     """
