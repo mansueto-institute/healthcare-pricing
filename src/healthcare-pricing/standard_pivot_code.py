@@ -1,7 +1,13 @@
 import os
 import glob
 import polars as pl
+from dotenv import load_dotenv
 from combine import find_header_row
+from typing import List, Tuple, Dict
+
+load_dotenv()
+files_to_pivot = os.getenv("FILES_TO_PIVOT")
+pivoted_files = os.getenv("PIVOTED")
 
 ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" , 
                      "code|1","code|1|type","code|2", "code|2|type", "code|3","code|3|type", "code|4", "code|4|type", 
@@ -13,12 +19,20 @@ ordered_ids = ["Description", "Category","Setting","Billing Class","Modifiers" ,
 
 def find_header_row(file_path, max_scan_rows=25):
     """
-    Find the header row in a CSV by looking for the presence of 'description'.
-    Returns the row index or None if not found within the top `max_scan_rows`.
+    Find the header row in a hospital file
+    
+    Inputs: 
+    - file_path (str): the path to the hospital file we are parsing
+    - maxs_scan_rows (int): the maximum number of rows to scan to find
+      the header
+
+    Returns: row index or None if not found within the top `max_scan_rows`.
     """
     with open(file_path, 'r', encoding='utf-8') as f:
         for i in range(max_scan_rows):
             line = f.readline()
+            # if the line contains 'description' that is the row with the 
+            # schema
             if "description" in line.lower():
                 return i
     return None
@@ -26,7 +40,9 @@ def find_header_row(file_path, max_scan_rows=25):
 
 def process_file(file_path, output_dir):
     """
-    Process a single hospital CSV file:
+    Reads a hospital file, transforms it to long form, and ouputs it as 
+    a parquet file. 
+
     - Detects and loads header row
     - Identifies ID vs value columns
     - Unpivots wide insurance fields into long format
@@ -34,6 +50,14 @@ def process_file(file_path, output_dir):
     - Pivots back into wide format
     - Splits insurance name into payer and plan
     - Outputs to Parquet
+
+    Inputs: 
+
+    - file_path (str): the path to the hospital file we are parsing
+    - ouput_dir(str): the path to processed files 
+
+    Returns: Polars df in long form
+    
     """
     
     header_row = find_header_row(file_path)
@@ -102,14 +126,14 @@ def process_file(file_path, output_dir):
         value_name="value"
     ).drop_nulls(subset=["value"])
 
-    # --- DEBUG: View unexpected columns that don’t have a pipe (optional) ---
-    print(
-        df_long
-        .select("field")
-        .unique()
-        .filter(~pl.col("field").str.contains(r"\|"))
-        .collect()
-    )
+    # # --- DEBUG: View unexpected columns that don’t have a pipe (optional) ---
+    # print(
+    #     df_long
+    #     .select("field")
+    #     .unique()
+    #     .filter(~pl.col("field").str.contains(r"\|"))
+    #     .collect()
+    # )
 
     # --- SPLIT FIELD into components ---
     # (Handles different formatting depending on presence of keywords like 'estimated' or 'additional')
@@ -173,7 +197,7 @@ def process_file(file_path, output_dir):
     os.makedirs(output_dir, exist_ok=True)
     output_path = os.path.join(output_dir, os.path.basename(file_path).replace(".csv", "_processed.parquet"))
     df_wide.sink_parquet(output_path)
-    print(f"✅ Processed: {file_path} → {output_path}")
+    print(f"Processed: {file_path} → {output_path}")
 
     return df_wide
 
@@ -191,16 +215,16 @@ def batch_process_directory(input_dir, output_dir):
             continue
         process_file(file_path, output_dir)
 
-"""
-Prints the header file using a matching function from combine.py 
 
-file[str]: path to hospital price transparency file of interest 
-diff_header [int]: header row index for uniquely formatted files that require the header index to be inputted 
-                   manually rather than automatically matched
-
-prints col_names [list[str]], a list of headers to input into simple pivot
-"""
 def print_header(file, diff_header = 0):
+    """
+    Prints the header file using a matching function from combine.py 
+    file[str]: path to hospital price transparency file of interest 
+    diff_header [int]: header row index for uniquely formatted files that require the header index to be inputted 
+                   manually rather than automatically matched
+    prints col_names [list[str]], a list of headers to input into simple pivot
+    """
+
     if diff_header:
         header_idx = diff_header #inputs header row index manually
     else:
@@ -211,15 +235,21 @@ def print_header(file, diff_header = 0):
     
     print(col_names) #prints the header for copy & pasting
 
-"""
-Manual pivot function for files with abnormal formatting
 
-file [str]: path to hospital price transparency file
-cols_to_pivot: [list[str]]: names of the columns that need pivoting
-offset[int]: the number of columns in a payer group. For example the following would require an offset of 2:
-            |Aetna_negotiated rate| Aetna_negotiated_percent| BCBS_negotiated rate| BCBS_negotiated_percent|
-"""
-def simple_pivot(file, cols_to_pivot, offset, new_col_names, output, end_index = 0):
+def simple_pivot(file: str, cols_to_pivot: List[str], offset: int, new_col_names: List[str],
+                  output: str, end_index: int = 0) -> pl.Dataframe:
+    """
+    Manual pivot function for files with abnormal formatting
+
+    file [str]: path to hospital price transparency file
+    cols_to_pivot: [list[str]]: names of the columns that need pivoting
+    offset[int]: the number of columns in a payer group. For example the following would require an offset of 2:
+                |Aetna_negotiated rate| Aetna_negotiated_percent| BCBS_negotiated rate| BCBS_negotiated_percent|
+    new_col_names [List[str]]: List of standardized column names
+    output [str]: output path
+    end_index [int]: index where the end of the columns of interest are for files that 
+    have additional notes sections, default to zero means the end index is still a payer column
+    """
     header_idx, _ = find_header_row(file, ordered_ids)
     try:
         hospital_file = pl.read_csv(
@@ -265,7 +295,7 @@ def simple_pivot(file, cols_to_pivot, offset, new_col_names, output, end_index =
 
 # === RUN THE SCRIPT ===
 batch_process_directory(
-    input_dir='data/Files_To_Pivot',
-    output_dir='data/Pivoted_2706'
+    input_dir= files_to_pivot,
+    output_dir= pivoted_files
 )
 
