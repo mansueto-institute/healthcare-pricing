@@ -125,7 +125,7 @@ def process_file(file_path, output_dir):
             reasons.append('no rows to pivot')
         if missing:
             reasons.append(f'missing {missing}')
-        print(f"⚠️ Skipping {file_path}: {', '.join(reasons)}")
+        print(f" Skipping {file_path}: {', '.join(reasons)}")
         return
 
     # 11. Pivot back to a normalized wide format with insurance variable names
@@ -143,7 +143,7 @@ def process_file(file_path, output_dir):
         os.path.basename(file_path).replace('.csv', '_processed.parquet')
     )
     df_wide.write_parquet(out_path)
-    print(f"✅ Processed: {file_path} → {out_path}")
+    print(f" Processed: {file_path} → {out_path}")
 
 def batch_process_directory(input_dir, output_dir):
     """
