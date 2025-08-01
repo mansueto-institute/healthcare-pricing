@@ -1,13 +1,79 @@
 import polars as pl
 import altair as alt
 import math
+import seaborn as sns
+from matplotlib import pyplot as plt
 from typing import List, Dict, Tuple, Union
 from altair_saver import save
 import os
 from dotenv import load_dotenv
+from procedure_analysis import create_hospital_insurance_table
 
 load_dotenv()
 df = os.getenv("MASTER_FILE")
+deliverables_folder = os.getenv("DELIVERABLE")
+
+cpt_codes = { #list of 10 cpt  medical_code
+    "Appendectomy": '44970', 
+    "C-Section": '59510',
+    "Hip Arthoplasty": '27130', 
+    "Knee arthroplasty": '27447', 
+    "Upper GI Endoscopy": '43235', 
+    "Diagnostic Echocardiogram": '93306', 
+    "PCI": '92920', 
+    "Laminectomy": '63047', 
+    "Hemodialysis": '90935', 
+    "Colonoscopy": '45378', 
+    "Ultrasound": '73130', 
+    "X-Ray": '76770'
+}
+
+ms_drg_codes ={ #list of 10 ms-drg codes
+    "Appendectomy": '342', 
+    "C-Section": '788',
+    "Hip Arthoplasty": '470', 
+    "Knee arthroplasty": '470', 
+    "Upper GI Endoscopy": '392', 
+    "PCI": '251', 
+    "Laminectomy": '029', 
+    "Hemodialysis": '682', 
+}
+
+# apr_drg_codes = {
+#     "Appendectomy": ['233', '234'], 
+#     "C-Section": ['539', '540'],
+#     "Hip Arthoplasty": ['323', '324'], 
+#     "Knee arthroplasty": ['325', '326'], 
+#     "Upper GI Endoscopy": ['240','241','242', '243', '244', '245', '246', 
+#                            '247', '248', '249'], 
+#     "Diagnostic Echocardiogram": None, 
+#     "PCI": ['174', '175'], 
+#     "Laminectomy": ['310'], 
+#     "Hemodialysis": ['440', '441', '442', '443', '444', '445', '446', '447', 
+#                      '461', '462', '463', '465', '466' '468', '469', '470'], 
+#     "Colonoscopy": None, 
+#     "Ultrasound": None,
+#     "X-Ray": None
+# }
+
+lst_codes = {
+    "cpt_code": [cpt_codes, "CPT"],
+    "ms_drg_code" : [ms_drg_codes, "MS-DRG"],
+    "apr_drg_code" : [apr_drg_codes, "APR-DRG"]
+}
+
+all_cpt_codes = ['44970', '59510', '27130', '27447', '43235', '93306', '92920', 
+                 '63047', '90935', '45378', '76805', '73630', 
+                 '74177', '77067', '78306']
+
+all_ms_codes = ['342', '788', '470', '392', '251', '029', '682' ]
+#all_apr_codes = []
+
+# top 10 hospitals based on the number of beds they have
+top_10_hosps = ['University Of Chicago Hospitals', 'Advocate Christ Medical Center', 
+                'Rush University Medical Center', 'Loyola University Medical Center', 'Advocate Lutheran General Hospital', 
+                'Northwest Community Hospital', 'Palos Community Hospital', 'John H. Stroger, Jr. Hospital of Cook County', 
+                'Ingalls Memorial Hospital', 'Mercyhealth Hospital & Medical Center - Harvard']
 
 hos_to_rename = [ #hospital names are too long and require renaming to make graph displays better
     "AMITA Health Adventist Medical Center GlenOaks", "John H. Stroger, Jr. Hospital of Cook County", "OSF Little Company Of Mary Hospital", "Garfield Park Behavioral Hospital",
@@ -597,3 +663,264 @@ def create_grouping_vis(dataframe: pl.DataFrame, hos_groups: dict[str], code_col
     output_chart(stacked_chart, "Hospital Ownership Group Visuals", f"{medical_code} Median Negotiated and Discounted Rates By Group.png")
     
     return stacked_chart, stacked_df
+
+def filter_data(df, top_10):
+
+
+    # only selecting cols that we need
+    df_filt = df.select(pl.col(['hospital name 2.0', 'Payer Name', 
+                  'Standard Charge|Discounted Cash_clean', 
+                  'Standard Charge|Gross_clean', 'Final Rate_estimated', 
+                  'cpt_code', 'ms_drg_code', 'apr_drg_code', 'Plan Name', 'Modifiers']))
+    
+    # df_filt = df_filt.rename({"hospital name 2.0": "hospital_name"})
+
+    # creating a binary var to capture whether discounted cash is less than the negotiated dollar
+    df_filt = df_filt.with_columns(
+    # if discounted cash is less then the negotiated dollar
+    pl.when(
+        (pl.col('Standard Charge|Discounted Cash_clean') < pl.col('Final Rate_estimated'))
+        &  (pl.col('Final Rate_estimated').is_not_null()) &
+         (pl.col('Standard Charge|Discounted Cash_clean').is_not_null()) )
+    .then(True)
+    .otherwise(False).alias('dc_is_less')
+    
+)
+    
+    # filtering to include only the top 5 payers
+    df_filt = df_filt.filter(pl.col('Payer Name').is_in(["UnitedHealthCare (UHC)", 
+                                                         "Aetna", 
+                                                         "Blue Cross Blue Shield (BCBS)", 
+                                                         "Cigna", "Humana", 
+                                                         "Medicare"]))
+    # removing behavioral and childrens hospitals from our analysis
+    unselected_hospitals = ['Garfield Park Behavioral Hospital', 
+                        'Streamwood Behavioral Healthcare System', 
+                        'Chicago Behavioral Hospital', 
+                        'Silver Oaks Behavioral Hospital', 
+                        'Montrose Behavioral Health Hospital', 
+                        'Ascension Alexian Brothers Behavioral Health Hospital', 
+                        'Ann & Robert H. Lurie Childrens Hos',
+                        'Schwab Rehabilitation Hospital',
+                        'La Rabida Children’s Hospital', 
+                        'Marianjoy Rehab Hospital & Clinic']
+    
+    df_filt = df_filt.filter(~pl.col('hospital name 2.0').is_in(unselected_hospitals))
+
+    # filtering to top 10 
+
+    if top_10:
+        df_filt = df_filt.filter(pl.col('hospital name 2.0').is_in(top_10_hosps))
+
+    # removing roseland from our analysis
+
+    df_filt = df_filt.filter(pl.col('hospital name 2.0')!= 'Roseland Community Hospital')
+
+
+    return df_filt
+
+
+
+def high_variation(df, code_type, sort_on):
+    """ 
+    Finds the procedures with the highest variation in gross charge
+
+    Input: 
+    df = pl.DataFrame
+    code_type(str): cpt code, ms-drg code, or apr-drg code 
+    sort_on: the charge type variable on which to sort the results on
+
+    Returns: pl.DataFrame of variation measure for each code
+
+    """
+    df_filt = filter_data(df)
+    df_filt = df.filter(pl.col(code_type).is_not_null())
+
+    # we filter to only those codes that have a frequency of 0.1 or greater
+
+    codes = create_code_frequency_table(df, code_type).filter(pl.col('frequency') >= 0.1).select(code_type).collect().to_series().to_list()
+
+    if code_type == 'cpt_code': 
+        df_filt = df_filt.filter(pl.col('cpt_code').is_in(codes))
+
+    elif code_type == 'ms_drg_code':
+        df_filt = df_filt.filter(pl.col('ms_drg_code').is_in(codes))
+    else:
+        df_filt = df_filt.filter(pl.col('apr_drg_code').is_in(codes))
+
+
+    medians = df_filt.group_by('hospital_name', code_type, 'Payer Name').agg([
+    pl.col('Standard Charge|Discounted Cash_clean').median().alias('median_dc'),
+    pl.col('Standard Charge|Gross_clean').median().alias('median_gross'),
+    pl.col('Final Rate_estimated').median().alias("median_negotiated")
+])
+
+   # across all hopsitals across all plans 
+    stats = medians.group_by(code_type).agg([
+     (pl.col('median_dc').std() / pl.col('median_dc').mean()).alias('norm_dc'),
+     (pl.col('median_gross').std() / pl.col('median_gross').mean()).alias('norm_gross'), 
+     (pl.col('median_negotiated').std() / pl.col('median_negotiated').mean()).alias('norm_neg'), 
+     pl.count().alias('n_obs')])
+    
+
+    if sort_on == 'Discounted Cash':
+        sum_df = stats.sort('norm_dc', nulls_last=True, descending=True).collect()
+    
+    elif sort_on == "Negotiated Dollar": 
+        sum_df = stats.sort('norm_neg', nulls_last=True, descending=True).collect()
+    
+    else: 
+        sum_df = stats.sort('norm_gross', nulls_last=True, descending=True).collect()
+
+    return sum_df
+
+
+def vis_high_var(df, code_type, charge_type, rnk = 1):
+    """
+    Creates a swarm plot for each charge type to show variation. 
+    Extracts the code which has the highest varation for a given charge type 
+
+    Inputs:
+    df: pl.DataFrame
+    code_type(str): which code type (CPT, MS-DRG, and APR-DRG)
+    charge_type(str): Gross Charge, Dicounted Cash, 
+    Final Rate_estimated (captures the negotiated dollar)
+
+    Returns: swarm plot
+    
+    """
+
+    df_filt = filter_data(df)
+    try:
+        code = high_variation(df_filt, code_type, charge_type).select(code_type).to_series().item(rnk - 1)
+        print(code)
+    except IndexError:
+        print(f"No data available for rank {rnk} in {code_type} with charge type {charge_type}.")
+        return None
+    
+    df_proc = df_filt.filter(pl.col(code_type) == code)
+    
+    median = df_proc.group_by('hospital_name', 'Payer Name').agg([
+    pl.col('Standard Charge|Discounted Cash_clean').median().alias('Discounted Cash'),
+    pl.col('Standard Charge|Gross_clean').median().alias('Gross Charge'),
+    pl.col('Final Rate_estimated').median().alias("Negotiated Dollar")
+]).collect()
+    
+    proc_long = median.unpivot(
+        index = ['hospital_name'],
+        on = ['Discounted Cash',
+            'Gross Charge', 
+            'Negotiated Dollar'], 
+        variable_name= 'Charge Type', 
+        value_name = 'Median Rate'
+        
+    )
+
+    chart = \
+    sns.swarmplot(data=proc_long, x="Median Rate", 
+                  y="Charge Type", 
+                  hue="Charge Type", 
+                  legend=False, 
+                  palette="deep")
+    chart = chart.set_title(f'Distribution of Charges for {code} (using {code_type} Codes)')
+    
+    file_path = os.path.join(deliverables_folder, f'distribution_of_charges_{code_type}_{charge_type}_{rnk}_{code}.png')
+
+    plt.savefig(file_path)
+    
+    return chart 
+
+
+
+def rank_hosp(df, code_type, charge_col):
+    """
+    Ranks hospital and returns hospitals which have 
+    the lowest and highest rate for a given charge type. 
+
+    Inputs: 
+    df: pl.DataFrame
+    code_type(str):  which code type (CPT, MS-DRG, and APR-DRG)
+    charge_col(str):the column associated with the charge type. 
+    
+    Returns: tuple with hospital charging highest median charge, lowest median
+    charge
+    """
+
+    df_filt =filter_data(df)
+    
+    df_filt = df.filter(pl.col(code_type).is_not_null())
+
+    if code_type == 'cpt_code': 
+        df_filt = df_filt.filter(pl.col('cpt_code').is_in(all_cpt_codes))
+
+    elif code_type == 'ms_drg_code':
+        df_filt = df_filt.filter(pl.col('ms_drg_code').is_in(all_ms_codes))
+    else:
+        df_filt = df_filt.filter(pl.col('apr_drg_code').is_in(all_apr_codes))
+    
+    hosp_ranks = (
+    df_filt # 
+    .group_by("hospital_name", code_type)
+    .agg(pl.col(charge_col).median().alias("median_rate"))
+    .drop_nulls()
+    .unique()
+    .with_columns(pl.col("median_rate").rank(method="average").over(code_type).alias("median_rate_rank"))
+    .group_by("hospital_name")
+    .agg(
+        pl.col("median_rate_rank").median().alias("median_rate_median_rank"),
+        pl.col("median_rate_rank").mean().alias("median_rate_mean_rank"),
+    )
+    .collect().sort('median_rate_median_rank', descending=True)
+)
+    
+    hosp_high = hosp_ranks[0, 'hospital_name']
+    hosp_low = hosp_ranks[-1, 'hospital_name']
+
+
+    return (hosp_high, hosp_low)
+
+
+
+def gen_viz(df, procedure):
+    code_type_lst = ['cpt_code', 'ms_drg_code', 'apr_drg_code']
+    charts = []
+    for code in code_type_lst:
+        codes = lst_codes[code][0][procedure]
+        code_type = lst_codes[code][1]
+        df_filtered, median = \
+        create_hospital_insurance_table(df, code, codes,'Final Rate_estimated',
+                                         top_10_hosps, True)
+        df_filtered = df_filtered.collect()
+        if not df_filtered.is_empty():
+            df_chart = df_filtered.rename({"hospital name 2.0": "hospital_name"})
+            
+            chart = alt.Chart(df_chart).mark_circle(size=85).encode(
+        x=alt.X('Final Rate_estimated:Q', axis=alt.Axis(title='Median Rate ($)', grid=False)),
+        y=alt.Y('hospital_name:N', axis=alt.Axis(title='Hospital Name', grid=False)),
+         color=alt.Color('Payer Name:N', scale=alt.Scale(scheme='category10'), legend=alt.Legend(
+        title="Payer Name",
+        orient="bottom"
+    )
+    ), 
+        tooltip=[alt.Tooltip('Payer Name:N', title='Payer Name'),
+                 alt.Tooltip('Final Rate_estimated:Q', title='Rate ($)', format='$,.0f')])
+        
+            hospitals = df_chart['hospital_name'].unique()
+            rule_df = pl.DataFrame({'hospital_name': hospitals})
+            rules = alt.Chart(rule_df).mark_rule(color='lightgray').encode(y='hospital_name:N')
+
+            median_line = alt.Chart(pl.DataFrame({'median': [median]})).mark_rule(color='red', strokeWidth=2.5).encode(x='median:Q')
+   
+            final = rules + median_line + chart
+            final = final.properties(title = f'Median Rates for {procedure} (using {code_type} Codes)', 
+                            height=90)
+            
+
+
+            charts.append(final)
+
+        stacked_chart = alt.vconcat(*charts)
+        file_path = os.path.join(deliverables_folder, f'{procedure}.png')
+        stacked_chart.save('stacked_chart.png')
+    
+    return stacked_chart
