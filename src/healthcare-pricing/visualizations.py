@@ -10,6 +10,7 @@ from procedure_analysis import create_hospital_insurance_table
 import pandas as pd # for plotly visualizations
 import plotly.graph_objects as go 
 import plotly.express as px
+import plotly.io as pio
 
 
 load_dotenv()
@@ -1230,3 +1231,174 @@ save_plotly_chart(
     folder_name="/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/deliverables/discounted prices visualizations",
     chart_name="discounted_vs_estimated_prices_top10hospitals_common_procedures.html"
 )
+
+
+
+
+####VISUALIZATION FOR ALL HOSPITALS
+load_dotenv()
+parquet_path = os.getenv("MASTER_FILE")
+
+# Load selected columns using Polars LazyFrame
+df_subset = (
+    pl.scan_parquet(parquet_path)
+    .select([
+        "hospital name 2.0",
+        "cpt_code",
+        "Final Rate_estimated",
+        "ms_drg_code",
+        "apr_drg_code",
+        "Payer Name",
+        "Plan Name"
+    ])
+)
+payers = [
+    'UnitedHealthCare (UHC)',
+    'Aetna',
+    'Blue Cross Blue Shield (BCBS)',
+    'Cigna',
+    'Humana'
+]
+
+df_payfiltered = (
+    df_subset
+    .filter(pl.col("Payer Name").is_in(payers))
+    .collect()
+)
+
+df_pandas = df_payfiltered.to_pandas()
+
+cpt_codes = {
+    "Appendectomy": ['44970'], 
+    "C-Section": ['59510'],
+    "Hip Arthoplasty": ['27130'], 
+    "Knee arthroplasty": ['27447'], 
+    "Upper GI Endoscopy": ['43235'], 
+    "Diagnostic Echocardiogram": ['93306'], 
+    "PCI": ['92920'], 
+    "Laminectomy": ['63047'], 
+    "Hemodialysis": ['90935'], 
+    "Colonoscopy": ['45378'], 
+    "Ultrasound": ['73130'], 
+    "X-Ray": ['76770']
+}
+
+def plot_median_cpt_by_payer(
+    df: pd.DataFrame,
+    cpt_code: str,
+    procedure_name: str = "Procedure"
+) -> go.Figure:
+    """
+    Generate a Plotly scatter plot showing median estimated rates by payer for a specific CPT code.
+
+    Parameters:
+    -----------
+    df : pd.DataFrame
+        The input DataFrame containing hospital price transparency data.
+    cpt_code : str
+        The CPT code to filter the data by.
+    procedure_name : str
+        A human-readable name for the procedure (used in plot title).
+
+    Returns:
+    --------
+    go.Figure
+        A Plotly scatter plot with payer-specific median prices and the overall median indicated.
+    """
+    filtered = df[df["cpt_code"] == cpt_code].copy()
+
+    grouped = (
+        filtered.groupby(["hospital name 2.0", "Plan Name", "Payer Name"], as_index=False)
+        .agg({"Final Rate_estimated": "median"})
+        .rename(columns={"Final Rate_estimated": "median_price"})
+    )
+
+    overall_median = grouped["median_price"].median()
+
+    fig = px.scatter(
+        grouped,
+        x="median_price",
+        y="Payer Name",
+        hover_name="hospital name 2.0",
+        hover_data={
+            "Plan Name": True,
+            "median_price": True,
+            "hospital name 2.0": False
+        },
+        color_discrete_sequence=["#1f77b4"],
+        height=450,
+        labels={"median_price": "Median Estimated Rate ($)"},
+        title=f"<b>Median Estimated Rates for {procedure_name} (CPT {cpt_code})</b>",
+    )
+
+    fig.add_vline(
+        x=overall_median,
+        line_dash="solid",
+        line_color="red",
+        line_width=2
+    )
+
+    fig.add_annotation(
+        x=overall_median,
+        y=-0.5,
+        text=f"Median ${int(overall_median):,}",
+        showarrow=False,
+        font=dict(color="black", size=12),
+        xanchor="left"
+    )
+
+    fig.update_layout(
+        xaxis_tickprefix="$",
+        yaxis_title="Payer Name",
+        margin=dict(l=120, r=40, t=60, b=40),
+        hoverlabel=dict(bgcolor="white", font_size=12)
+    )
+
+    return fig
+
+def save_plotly_chart(fig, folder_path: str, chart_name: str) -> None:
+    """
+    Save a Plotly chart as an interactive HTML file.
+
+    Parameters:
+    -----------
+    fig : go.Figure
+        The Plotly figure to save.
+    folder_path : str
+        The directory to save the HTML file to.
+    chart_name : str
+        The filename (with or without .html extension) to use.
+    """
+    os.makedirs(folder_path, exist_ok=True)
+    if not chart_name.endswith(".html"):
+        chart_name += ".html"
+    file_path = os.path.join(folder_path, chart_name)
+    print(f"Saving HTML chart to: {file_path}")
+    pio.write_html(fig, file=file_path, full_html=True, auto_open=False)
+
+# === Step 5: Generate and save plots for each CPT ===
+html_output_dir = "/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/discounted prices visualizations"
+
+all_plot_data = []
+
+for procedure, code_list in cpt_codes.items():
+    cpt = code_list[0]
+    fig = plot_median_cpt_by_payer(df=df_pandas, cpt_code=cpt, procedure_name=procedure)
+    chart_filename = f"{procedure.replace(' ', '_')}_CPT_{cpt}.html"
+    save_plotly_chart(fig, folder_path=html_output_dir, chart_name=chart_filename)
+
+    # Store data used for this plot
+    subset = df_pandas[df_pandas["cpt_code"] == cpt].copy()
+    subset["Procedure"] = procedure
+    all_plot_data.append(subset)
+
+# === Step 6: Save all plotted data to CSV ===
+discounted_df = pd.concat(all_plot_data, ignore_index=True)
+
+csv_output_path = os.path.join(
+    "/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Medians_Top10Procedures_All_Hospitals(html)",
+    ""
+)
+
+# Save the aggregated data
+discounted_df.to_csv(csv_output_path, index=False)
