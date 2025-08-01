@@ -2,24 +2,36 @@ import os
 import glob
 import polars as pl
 
-
 def find_header_row(file_path, max_scan_rows=25):
-    """Locate the CSV header line containing 'description'."""
+    """
+    Scan the top few rows of a CSV to find the header row containing 'description'.
+    Returns the line number to start reading data from.
+    """
     with open(file_path, 'r', encoding='utf-8') as f:
         for i in range(max_scan_rows):
             if 'description' in f.readline().lower():
                 return i
     return None
 
-
 def process_file(file_path, output_dir):
-    # 1. Determine header row
+    """
+    Process a single CSV file:
+    - Detects the correct header row
+    - Loads data into Polars
+    - Identifies identifier vs. value columns
+    - Unpivots from wide to long format
+    - Extracts insurance-related metadata
+    - Re-pivots to a normalized wide format
+    - Saves as a Parquet file
+    """
+    
+    # 1. Find the header row (contains 'description')
     header_row = find_header_row(file_path)
     if header_row is None:
         print(f"Header not found in: {file_path}")
         return
 
-    # 2. Read CSV with fallback
+    # 2. Read CSV with appropriate encoding and fallbacks for malformed lines
     try:
         df = pl.read_csv(
             file_path,
@@ -38,10 +50,10 @@ def process_file(file_path, output_dir):
             quote_char=None
         )
 
-    # 3. Normalize column names
+    # 3. Strip whitespace from column names
     df.columns = [c.strip() for c in df.columns]
 
-    # 4. Identify identifier columns (id_vars)
+    # 4. Determine identifier columns (id_vars) based on name patterns or numeric labels
     prefixes = [
         'description', 'code', 'billing_class', 'setting',
         'drug_unit_of_measurement', 'drug_type_of_measurement',
@@ -50,25 +62,26 @@ def process_file(file_path, output_dir):
     ]
     id_vars = [c for c in df.columns if any(p in c.lower().replace(' ', '') for p in prefixes)]
 
+    # Add purely numeric column names (often procedure codes)
     for c in df.columns:
         try:
             int(c)
-            id_vars.append(c)  # Add numeric columns as id_vars
+            id_vars.append(c)
         except ValueError:
-            pass
+            continue
 
-    # 5. The rest are value columns
+    # 5. Value columns are everything else
     value_vars = [c for c in df.columns if c not in id_vars]
     if not value_vars:
         print(f"No pivotable columns in: {file_path}")
         return
 
-    # 6. Cache to Parquet for lazy scan
+    # 6. Save raw file as Parquet and load it lazily
     tmp_path = os.path.join(output_dir, 'tmp.parquet')
     df.write_parquet(tmp_path)
     lazy = pl.scan_parquet(tmp_path)
 
-    # 7. Transform wide to long format
+    # 7. Unpivot wide columns into long format: one row per field:value pair
     df_long = (
         lazy
         .unpivot(
@@ -77,29 +90,29 @@ def process_file(file_path, output_dir):
             variable_name='field',
             value_name='value'
         )
-        .drop_nulls(['value'])
+        .drop_nulls(['value'])  # Remove null-valued entries
     )
 
-    # 8. Extract insurance_name and split_list with regex
+    # 8. Parse the 'field' column to extract payer/insurance names and variable labels
     split_df = (
         df_long
         .select('field')
         .unique()
         .with_columns(
             pl.col('field')
-              .str.extract(r'^[^|]+\|([^|]+)(?:\|.*)?$', 1)
+              .str.extract(r'^[^|]+\|([^|]+)(?:\|.*)?$', 1)  # Extract middle component
               .alias('insurance_name'),
             pl.col('field')
-              .str.replace(r'^[^|]+\|', '')
+              .str.replace(r'^[^|]+\|', '')  # Remove first prefix
               .alias('split_list')
         )
     )
 
-    # 9. Join long data with split metadata
+    # 9. Join the metadata back to the long-format data
     df_long = df_long.join(split_df, on='field')
-    id_vars_ext = id_vars + ['insurance_name']
+    id_vars_ext = id_vars + ['insurance_name']  # Add payer name to the identifiers
 
-    # 10. Collect and verify
+    # 10. Final safety check before pivoting back
     df_col = df_long.collect()
     print('Columns for pivot:', df_col.columns)
     print('Row count:', df_col.height)
@@ -112,33 +125,35 @@ def process_file(file_path, output_dir):
             reasons.append('no rows to pivot')
         if missing:
             reasons.append(f'missing {missing}')
-        print(f"⚠️ Skipping {file_path}: {', '.join(reasons)}")
+        print(f" Skipping {file_path}: {', '.join(reasons)}")
         return
 
-    # 11. Pivot back to wide format using correct parameters
+    # 11. Pivot back to a normalized wide format with insurance variable names
     df_wide = df_col.pivot(
         values='value',
         index=id_vars_ext,
-        on='split_list',  # new column names from 'split_list'
-        aggregate_function='first'  # pick the first value when duplicates
+        on='split_list',  # new column names
+        aggregate_function='first'  # If duplicate combinations, keep the first
     )
 
-    # 12. Write output file
+    # 12. Save the processed Parquet file
     os.makedirs(output_dir, exist_ok=True)
     out_path = os.path.join(
         output_dir,
         os.path.basename(file_path).replace('.csv', '_processed.parquet')
     )
     df_wide.write_parquet(out_path)
-    print(f"✅ Processed: {file_path} → {out_path}")
-
+    print(f" Processed: {file_path} → {out_path}")
 
 def batch_process_directory(input_dir, output_dir):
+    """
+    Process all CSV files in a given directory using `process_file()`
+    """
     files = glob.glob(os.path.join(input_dir, '*.csv'))
     for f in files:
         process_file(f, output_dir)
 
-# === Run the script ===
+# === Run the batch processing ===
 batch_process_directory(
     input_dir='/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Files_To_Pivot',
     output_dir='/Users/AnoushkaGehani/Library/CloudStorage/Box-Box/Summer Data Journalism 2025/A. Healthcare/Pivoted_2706'
