@@ -5,6 +5,9 @@ This project analyzes hospital price transparency data for the Chicagoland area,
 
 By highlighting differences in pricing for the same procedures across hospitals and insurers, this analysis aims to support greater transparency, inform patient decision-making, and generate insights for policy and research on healthcare pricing variation in the region.
 
+## **Building Our Dataset**
+To build our dataset, we scraped, parsed, and standardized machine-readable hospital files—harmonizing formats across CSV, JSON, and Excel sources—to extract comparable payer‑specific pricing data. We used the Hospital Price Files Finder on hospitalpricingfiles.org, which aggregates publicly available price transparency files, and accessed individual hospital-specific price transparency pages to ensure comprehensive coverage.
+
 ## **Different Medical Billing Codes**
 ### CPT/HCPCS Codes:
 CPT - Current Procedural Technology
