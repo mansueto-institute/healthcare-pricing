@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <title>Healthcare</title>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <link rel="icon" href="static/img/cropped-UChicago_MansuetoInstitute_Avatar_CustomMark_RGB-32x32.png" sizes="32x32">
+
+    <!-- css and bootstrap -->
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"
+        integrity="sha384-QWTKZyjpPEjISv5WaRU9OFeRpok6YctnYmDr5pNlyT2bRjXh0JMhjY6hW+ALEwIH" crossorigin="anonymous">
+    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/4.7.0/css/font-awesome.min.css">
+    <!-- DataTables -->
+    <link href="https://cdn.datatables.net/2.1.8/css/dataTables.bootstrap5.min.css" rel="stylesheet">
+</head>
+
+<body>
+    <div id="app">
+        <div id="nav">
+            <div id="nav-title">
+                <img src="static/img/mansueto.svg" alt="Mansueto Institute Logo" />
+                <span class="sw-title">Health</span>care
+            </div>
+            <div id="nav-buttons">
+                <a class="nav-button" href="index.html">
+                    <div>Home</div>
+                </a>
+                <a class="nav-button" href="people.html">
+                    <div>People</div>
+                </a>
+            </div>
+        </div>
+
+        <div class="content-continer w-50">
+            <div class="header-container position-relative text-center">
+                <h2>
+                    <span class="top-title">Healthcare</span>: <br>Exploring Hospital Pricing
+                </h2>
+            </div>
+            <hr />
+            <div class="body-container text-left">
+                <p>
+                    The Mansueto Institute's Healthcare project explores price transparency across
+                    hospitals and procedures. It compiles a master file of negotiated and listed
+                    prices to help understand how the cost of care varies across providers, payers,
+                    and procedures.
+                </p>
+            </div>
+        </div>
+
+        <div class="content-continer w-90">
+            <div id="table-status" class="text-center text-muted small mb-2">
+                Loading 10,000-row sample&hellip; (the full dataset has 208,399,077 rows)
+            </div>
+            <div class="table-responsive">
+                <table id="pricing-table" class="table table-striped table-sm" style="width:100%">
+                    <thead>
+                        <tr>
+                            <th>Hospital</th>
+                            <th>Description</th>
+                            <th>CPT/HCPCS</th>
+                            <th>MS-DRG</th>
+                            <th>APR-DRG</th>
+                            <th>Setting</th>
+                            <th>Payer Name</th>
+                            <th>Plan Name</th>
+                            <th>Gross</th>
+                            <th>Min</th>
+                            <th>Max</th>
+                            <th>Final Rate (est.)</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+
+        <div class="content-continer w-50">
+            <div class="body-container text-left">
+                <p>
+                    Meet the team behind the project on the <a href="people.html">People</a> page.
+                </p>
+            </div>
+        </div>
+
+        <div id="footer">
+            <div id="footer-text">
+                <p><a target="_blank" href="https://miurban.uchicago.edu/">Mansueto Institute for Urban Innovation</a>
+                </p>
+            </div>
+        </div>
+
+        <!-- js for bootstrap -->
+        <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+
+        <!-- jQuery + DataTables -->
+        <script src="https://code.jquery.com/jquery-3.7.1.min.js"></script>
+        <script src="https://cdn.datatables.net/2.1.8/js/dataTables.min.js"></script>
+        <script src="https://cdn.datatables.net/2.1.8/js/dataTables.bootstrap5.min.js"></script>
+
+        <!-- Load parquet sample in-browser and feed DataTables -->
+        <script type="module">
+            const COLUMNS = [
+                "hospital name 2.0",
+                "Description",
+                "cpt_code",
+                "ms_drg_code",
+                "apr_drg_code",
+                "Setting",
+                "Payer Name",
+                "Plan Name",
+                "Standard Charge|Gross_clean",
+                "Standard Charge|Min_clean",
+                "Standard Charge|Max_clean",
+                "Final Rate_estimated"
+            ];
+
+            const status = document.getElementById("table-status");
+
+            // Render a value: format numbers as currency, blank for null
+            function cell(v) {
+                if (v === null || v === undefined || v === "") return "";
+                if (typeof v === "number") {
+                    return v.toLocaleString("en-US", { style: "currency", currency: "USD" });
+                }
+                // Strip stray non-printable bytes (e.g. leftover "ÿÿ" BOM in some codes)
+                return String(v).replace(/[\u0000-\u001F\u00FF\uFFFD]/g, "").trim();
+            }
+
+            try {
+                const { parquetReadObjects, asyncBufferFromUrl } =
+                    await import("https://esm.sh/hyparquet@1.26.0");
+
+                const file = await asyncBufferFromUrl({ url: "static/final_sample.parquet" });
+                const rows = await parquetReadObjects({ file, columns: COLUMNS });
+
+                const data = rows.map(r => COLUMNS.map(c => cell(r[c])));
+
+                new DataTable("#pricing-table", {
+                    data: data,
+                    deferRender: true,
+                    pageLength: 25,
+                    order: [],
+                    columnDefs: [
+                        { targets: [8, 9, 10, 11], className: "text-end" }
+                    ]
+                });
+
+                status.textContent =
+                    rows.length.toLocaleString("en-US") +
+                    "-row sample of the full Master Health Price Transparency File (208,399,077 rows).";
+            } catch (err) {
+                console.error(err);
+                status.textContent = "Could not load the pricing sample. See the console for details.";
+                status.classList.add("text-danger");
+            }
+        </script>
+    </div>
+</body>
+
+</html>
