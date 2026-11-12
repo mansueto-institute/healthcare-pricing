@@ -5,10 +5,10 @@ import os
 
 
 load_dotenv()
-master_file = mapping_file = os.getenv("MASTER FILE")
-turqouise_data = os.getenv("TURQOUISE FILE")
-tq_df = pl.scan_parquet(turqouise_data)
-df = pl.scan_parquet(master_file)
+# master_file = mapping_file = os.getenv("MASTER FILE")
+# turqouise_data = os.getenv("TURQOUISE FILE")
+# tq_df = pl.scan_parquet(turqouise_data)
+# df = pl.scan_parquet(master_file)
 
 
 def clean_file(dataframe: pl.LazyFrame) -> pl.DataFrame:
@@ -223,7 +223,7 @@ def filter_tq_data() -> pl.LazyFrame:
         "Woodstock"
     ]
 
-    tq_chicagoland = tq_df.filter(pl.col("provider_city").is_in(city_lst)) #filters for chicagoland areas (~40 cities)
+    tq_chicagoland = None#tq_df.filter(pl.col("provider_city").is_in(city_lst)) #filters for chicagoland areas (~40 cities)
     return tq_chicagoland
 
 
@@ -255,22 +255,22 @@ def cross_check_codes(code: str, code_col: str, price_col: str) -> Tuple[pl.Data
     """
     df_cols = df.filter(pl.col(code_col) == code).select(price_col).drop_nulls().collect()
 
-    tq_cols = (tq_df
-        .filter(pl.col("billing_code") == code)
-        .select(["provider_name", "gross_charge", "negotiated_dollar", "negotiated_percentage", "estimated_allowed_amount"]))
+    # tq_cols = (tq_df
+    #     .filter(pl.col("billing_code") == code)
+    #     .select(["provider_name", "gross_charge", "negotiated_dollar", "negotiated_percentage", "estimated_allowed_amount"]))
     
-    tq_cols = tq_cols.with_columns(
-        pl.when(pl.col("negotiated_dollar").is_null() & pl.col("estimated_allowed_amount").is_not_null())
-        .then(pl.col("estimated_allowed_amount"))
-        .otherwise("negotiated_dollar")
-        .cast(pl.Float64)
-        .alias("Final Rate_estimated")
-    ).collect()
+    # tq_cols = tq_cols.with_columns(
+    #     pl.when(pl.col("negotiated_dollar").is_null() & pl.col("estimated_allowed_amount").is_not_null())
+    #     .then(pl.col("estimated_allowed_amount"))
+    #     .otherwise("negotiated_dollar")
+    #     .cast(pl.Float64)
+    #     .alias("Final Rate_estimated")
+    # ).collect()
 
-    matched = tq_cols.join(df_cols, on = "Final Rate_estimated", how = "semi")
-    unmatched = tq_cols.join(df_cols, on = "Final Rate_estimated", how = "anti")
+    # matched = tq_cols.join(df_cols, on = "Final Rate_estimated", how = "semi")
+    # unmatched = tq_cols.join(df_cols, on = "Final Rate_estimated", how = "anti")
 
-    return matched, unmatched
+    # return matched, unmatched
 
 #very simply code to remap a few insurance companies that had incorrect mappings
 """
